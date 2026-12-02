@@ -1,0 +1,3164 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EventPass API Tester - Complete Edition</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <style>
+        body {
+            background-color: #f0f2f5;
+            padding-top: 20px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .card {
+            border: none;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        pre {
+            background: #2d2d2d;
+            color: #83c126;
+            padding: 15px;
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+        }
+
+        #imagePreview {
+            max-width: 100%;
+            height: 200px;
+            object-fit: contain;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: #f8f9fa;
+            display: none;
+            margin-top: 10px;
+        }
+
+        #qrCanvas {
+            display: flex;
+            justify-content: center;
+            margin: 20px 0;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .hover-bg-light:hover {
+            background-color: #f8f9fa !important;
+        }
+
+        .cursor-pointer {
+            cursor: pointer;
+        }
+
+        .alert-sm {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.775rem;
+        }
+
+        .text-sm {
+            font-size: 0.875rem;
+        }
+
+        #guestSearchResults .hover-bg-light:hover {
+            background-color: #f8f9fa !important;
+            transform: translateY(-1px);
+            transition: all 0.2s ease;
+        }
+
+        .hover-bg-light:hover {
+            background-color: #f8f9fa !important;
+            transform: translateY(-2px);
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important;
+        }
+
+        .cursor-pointer {
+            cursor: pointer;
+        }
+
+        .profile-info .bg-light {
+            border-left: 4px solid #0d6efd;
+        }
+
+        .card-header {
+            border-radius: 0.375rem 0.375rem 0 0 !important;
+        }
+
+        .alert-dismissible {
+            padding-right: 3rem;
+        }
+
+        #selectedGuestInfo {
+            border-left: 4px solid #0d6efd;
+        }
+
+        #facePreview {
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+        }
+
+        .nav-tabs .nav-link {
+            color: #6c757d;
+            font-weight: 500;
+        }
+
+        .nav-tabs .nav-link.active {
+            color: #0d6efd;
+            font-weight: 600;
+        }
+
+        .badge-status {
+            font-size: 0.75rem;
+            padding: 0.35em 0.65em;
+        }
+
+        .test-result {
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 10px;
+        }
+
+        .test-result.success {
+            background: #d1e7dd;
+            border: 1px solid #badbcc;
+            color: #0f5132;
+        }
+
+        .test-result.error {
+            background: #f8d7da;
+            border: 1px solid #f5c2c7;
+            color: #842029;
+        }
+
+        .section-title {
+            border-left: 4px solid #0d6efd;
+            padding-left: 12px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status"></div>
+        <div class="mt-3 fw-bold text-primary fs-5">Memproses...</div>
+    </div>
+
+    <div class="container pb-5">
+        <div class="text-center mb-4">
+            <h2 class="fw-bold text-primary">
+                <i class="fas fa-vial me-2"></i>EventPass API Tester
+            </h2>
+            <p class="text-muted">Interface Pengujian dengan JWT Authentication</p>
+        </div>
+
+        <div class="alert alert-warning text-center shadow-sm py-2" id="modelStatus">
+            <i class="fas fa-spinner fa-spin me-2"></i>Loading Face Recognition AI Model...
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span id="userStatus" class="badge bg-secondary p-2">
+                <i class="fas fa-user-circle me-1"></i>Status: Belum Login
+            </span>
+            <button id="btnLogout" class="btn btn-sm btn-outline-danger hidden" onclick="logout()">
+                <i class="fas fa-sign-out-alt me-1"></i>Logout
+            </button>
+        </div>
+
+        <div id="authSection" class="row justify-content-center">
+            <div class="col-md-5">
+                <div class="card p-4">
+                    <div class="text-center mb-4">
+                        <h4 class="fw-bold text-primary">EventPass Admin</h4>
+                    </div>
+
+                    <ul class="nav nav-pills nav-fill mb-3" id="authTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="login-tab" data-bs-toggle="pill"
+                                data-bs-target="#pills-login" type="button" role="tab"><i
+                                    class="fas fa-sign-in-alt me-2"></i>Masuk</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="register-tab" data-bs-toggle="pill"
+                                data-bs-target="#pills-register" type="button" role="tab"><i
+                                    class="fas fa-user-plus me-2"></i>Daftar</button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content" id="pills-tabContent">
+                        <div class="tab-pane fade show active" id="pills-login" role="tabpanel">
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold text-muted">EMAIL</label>
+                                <input type="email" id="loginEmail" class="form-control" value="example@gmail.com"
+                                    placeholder="nama@email.com">
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label small fw-bold text-muted">PASSWORD</label>
+                                <input type="password" id="loginPass" class="form-control" value="example@gmail.com">
+                            </div>
+                            <button type="button" class="btn btn-primary w-100 py-2 fw-bold" onclick="apiLogin()">
+                                Masuk Sekarang
+                            </button>
+                            <div id="loginResult" class="mt-3"></div>
+                        </div>
+
+                        <div class="tab-pane fade" id="pills-register" role="tabpanel">
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold text-muted">NAMA LENGKAP</label>
+                                <input type="text" id="regName" class="form-control" placeholder="Nama Anda">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold text-muted">EMAIL</label>
+                                <input type="email" id="regEmail" class="form-control" placeholder="nama@email.com">
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label small fw-bold text-muted">PASSWORD</label>
+                                <input type="password" id="regPass" class="form-control" placeholder="******">
+                                <small class="text-muted" style="font-size: 10px;">Min. 6 karakter</small>
+                            </div>
+                            <button type="button" class="btn btn-success w-100 py-2 fw-bold" onclick="apiRegister()">
+                                Daftar Sekarang
+                            </button>
+                            <div id="registerResult" class="mt-3"></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div id="dashboardSection" class="hidden">
+
+            <ul class="nav nav-tabs mb-3" id="myTab" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#eventTab"><i
+                            class="fas fa-calendar-alt me-1"></i>Events</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#guestTab"><i
+                            class="fas fa-users me-1"></i>Guests & AI</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#scannerTab"><i
+                            class="fas fa-qrcode me-1"></i>Scanner</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#reportTab"><i
+                            class="fas fa-chart-bar me-1"></i>Reports</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#profileTab"><i
+                            class="fas fa-user-cog me-1"></i>Profile</button></li>
+            </ul>
+
+            <div class="tab-content">
+
+                <div class="tab-pane fade show active" id="eventTab">
+                    <div class="card p-4 border-0 shadow-sm mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="section-title mb-0" id="formTitle"><i class="fas fa-plus-circle me-2"></i>Buat
+                                Acara Baru</h5>
+                            <button class="btn btn-sm btn-secondary hidden" id="btnCancelEdit"
+                                onclick="resetEventForm()">
+                                <i class="fas fa-times me-1"></i>Batal Edit
+                            </button>
+                        </div>
+
+                        <input type="hidden" id="editEventId" value="">
+
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold text-muted">NAMA ACARA</label>
+                                <input type="text" id="eventName" class="form-control"
+                                    placeholder="Contoh: Wisuda 2025">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold text-muted">TANGGAL</label>
+                                <input type="date" id="eventDate" class="form-control">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-bold text-muted">JAM</label>
+                                <input type="time" id="eventTime" class="form-control" value="08:00">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold">&nbsp;</label>
+                                <button class="btn btn-primary w-100 fw-bold" id="btnSaveEvent"
+                                    onclick="apiSaveEvent()">
+                                    <i class="fas fa-save me-1"></i>Simpan Acara
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row g-3 mt-1">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-muted">LOKASI</label>
+                                <input type="text" id="eventLocation" class="form-control"
+                                    placeholder="Contoh: Aula Utama">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-muted">DESKRIPSI</label>
+                                <input type="text" id="eventDescription" class="form-control"
+                                    placeholder="Deskripsi singkat acara">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold text-secondary"><i class="fas fa-calendar-check me-2"></i>Daftar Acara Anda
+                        </h5>
+                        <button class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="apiGetEvents()">
+                            <i class="fas fa-sync-alt me-1"></i>Refresh Data
+                        </button>
+                    </div>
+
+                    <div id="eventListContainer" class="row g-3">
+                        <div class="col-12 text-center py-5 text-muted">
+                            <i class="fas fa-spinner fa-spin fa-2x mb-3"></i><br>Memuat data acara...
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="guestTab">
+                    <div class="row">
+                        <div class="col-md-5">
+                            <div class="card p-4 h-100">
+                                <h5 class="text-primary mb-3"><i class="fas fa-user-plus me-2"></i>Tambah Peserta Baru
+                                </h5>
+
+                                <div id="activeEventIndicator"
+                                    class="alert alert-success py-2 mb-3 hidden border-success">
+                                    <div class="d-flex align-items-center justify-content-between">
+                                        <div class="d-flex align-items-center">
+                                            <i class="fas fa-link me-2 fs-4"></i>
+                                            <div>
+                                                <small class="fw-bold opacity-75">INDEPENDENT - TERIKAT KE
+                                                    EVENT:</small><br>
+                                                <strong id="activeEventName" class="fs-6">Memuat...</strong>
+                                            </div>
+                                        </div>
+                                        <button class="btn btn-sm btn-outline-secondary" onclick="exitEventMode()"
+                                            title="Keluar dari mode event">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="noEventWarning" class="alert alert-danger py-2 mb-3 small">
+                                    <div class="d-flex">
+                                        <i class="fas fa-ban me-2 mt-1"></i>
+                                        <div>
+                                            <b>SYSTEM INDEPENDENT:</b> Peserta WAJIB terikat ke event tertentu.<br>
+                                            <strong>Silakan pilih event terlebih dahulu dengan klik tombol "Peserta"
+                                                pada event yang diinginkan.</strong>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">Nama Lengkap</label>
+                                    <input type="text" id="guestName" class="form-control"
+                                        placeholder="Nama Lengkap Peserta">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">Email</label>
+                                    <input type="email" id="guestEmail" class="form-control"
+                                        placeholder="email@contoh.com">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">No. Telepon</label>
+                                    <input type="text" id="guestPhone" class="form-control" placeholder="08xxxxxxxxxx">
+                                </div>
+
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">Kategori Peserta</label>
+                                    <select id="guestCategory" class="form-select">
+                                        <option value="">-- Pilih Kategori --</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Afiliasi / Instansi</label>
+                                    <input type="text" id="guestAff" class="form-control"
+                                        placeholder="Contoh: Mahasiswa / Umum">
+                                </div>
+
+                                <div class="bg-light p-3 rounded border">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <label class="form-label small fw-bold text-danger mb-0">
+                                            <i class="fas fa-camera me-1"></i>Foto Wajah (Wajib untuk AI)
+                                        </label>
+                                        <span id="aiStatusIndicator" class="badge bg-secondary small">AI
+                                            Loading...</span>
+                                    </div>
+                                    <input type="file" id="guestPhoto" class="form-control form-control-sm"
+                                        accept="image/*" onchange="processFaceImage()">
+
+                                    <center>
+                                        <img id="imagePreview" src="" alt="Preview"
+                                            style="display:none; margin-top:10px; border-radius:8px; max-height:150px; border:1px solid #ccc; max-width: 100%;">
+                                    </center>
+
+                                    <div id="aiLoading" class="mt-2 text-danger small hidden fw-bold">
+                                        <i class="fas fa-circle-notch fa-spin"></i> Memproses wajah...
+                                    </div>
+
+                                    <div id="aiResult" class="mt-2 text-success small hidden fw-bold">
+                                        <i class="fas fa-check-circle"></i> Data Wajah Berhasil Diekstrak!
+                                    </div>
+
+                                    <textarea id="faceVectorInput" class="form-control mt-2 hidden"
+                                        style="font-size: 10px;" rows="2" readonly></textarea>
+                                </div>
+
+                                <button id="btnSaveGuest" class="btn btn-success w-100 mt-3" onclick="apiCreateGuest()"
+                                    disabled>
+                                    <i class="fas fa-save me-1"></i>Simpan Peserta
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="col-md-7">
+                            <div class="card p-4 h-100">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h5 class="mb-0"><i class="fas fa-database me-2"></i>Database Peserta</h5>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="apiGetGuests()">
+                                        <i class="fas fa-sync"></i> Refresh
+                                    </button>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-hover align-middle" style="font-size: 0.9rem;">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>ID</th>
+                                                <th>Nama / Info</th>
+                                                <th>Foto</th>
+                                                <th class="text-end">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="guestTableBody">
+                                            <tr>
+                                                <td colspan="4" class="text-center text-muted py-3">Memuat data...</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="scannerTab">
+                    <!-- Event Context Header -->
+                    <div class="card bg-light mb-3 p-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1 text-muted"><i class="fas fa-calendar me-2"></i>Event Scanner</h6>
+                                <div class="fw-bold text-primary" id="scannerEventName">Pilih Event Terlebih Dahulu
+                                </div>
+                            </div>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="clearScannerEvent()">Change
+                                Event</button>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="card p-4">
+                                <h5 class="section-title"><i class="fas fa-qrcode me-2"></i>QR Code Scanner</h5>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Enter QR Code String</label>
+                                    <input type="text" id="scanQRInput" class="form-control"
+                                        placeholder="e.g., EVT1-GST1-TKT1">
+                                </div>
+                                <button class="btn btn-primary w-100" onclick="apiScanQR()"><i
+                                        class="fas fa-search me-1"></i>Process Scan</button>
+                                <div id="scanResult" class="mt-3"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card p-4">
+                                <h5 class="section-title"><i class="fas fa-camera me-2"></i>Face Recognition</h5>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Upload Face Photo</label>
+                                    <input type="file" id="faceValidationPhoto" class="form-control" accept="image/*"
+                                        onchange="processFaceValidation(event)">
+                                    <small class="text-muted">Take or upload a photo for face recognition</small>
+                                </div>
+                                <div id="facePreviewContainer" class="mb-3" style="display: none;">
+                                    <img id="facePreview" class="img-fluid rounded" style="max-height: 150px;">
+                                </div>
+                                <button class="btn btn-success w-100" onclick="validateWithFace()" id="btnFaceValidate"
+                                    disabled><i class="fas fa-user-check me-1"></i>Validate Face</button>
+                                <div id="faceResult" class="mt-3"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card p-4">
+                                <h5 class="section-title"><i class="fas fa-search me-2"></i>Cari Peserta</h5>
+                                <div class="mb-3">
+                                    <div class="position-relative">
+                                        <input type="text" id="searchGuestName" class="form-control"
+                                            placeholder="Cari nama peserta..."
+                                            oninput="searchGuestsForScanner(this.value)" autocomplete="off">
+                                        <div id="guestSearchResults"
+                                            class="position-absolute w-100 bg-white border rounded shadow-lg mt-1"
+                                            style="z-index: 1000; max-height: 300px; overflow-y: auto; display: none;">
+                                            <!-- Search results will appear here -->
+                                        </div>
+                                    </div>
+                                    <small class="text-muted">Ketik nama untuk mencari peserta</small>
+                                </div>
+                                <div id="selectedGuestInfo" class="alert alert-info" style="display: none;">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <strong id="selectedGuestName"></strong>
+                                            <div class="small text-muted" id="selectedGuestDetails"></div>
+                                        </div>
+                                        <button class="btn btn-success btn-sm" onclick="checkInSelectedGuest()">
+                                            <i class="fas fa-check"></i> Pilih
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="manualResult" class="mt-3"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card p-4 mt-3">
+                        <h5 class="section-title"><i class="fas fa-chart-line me-2"></i>Real-time Attendance</h5>
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted small">Live attendance statistics for current event</span>
+                                <div class="btn-group" role="group">
+                                    <button class="btn btn-outline-primary btn-sm" onclick="apiGetAttendance()"
+                                        id="btnGetStats" disabled>
+                                        <i class="fas fa-sync me-1"></i>Refresh
+                                    </button>
+                                    <button class="btn btn-outline-success btn-sm" onclick="toggleAutoRefresh()"
+                                        id="btnAutoRefresh" disabled>
+                                        <i class="fas fa-play me-1"></i><span id="autoRefreshText">Auto</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <pre id="attendanceLog">Click "Get Stats" to view attendance data...</pre>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="reportTab">
+                    <!-- Event Reports List -->
+                    <div id="reportListView">
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <h4 class="mb-0"><i class="fas fa-chart-pie me-2 text-primary"></i>Laporan Acara</h4>
+                            <button class="btn btn-primary" onclick="loadEventReports()"><i class="fas fa-sync me-1"></i>Refresh</button>
+                        </div>
+                        <div id="eventReportsList" class="row g-3">
+                            <div class="col-12 text-center py-5">
+                                <i class="fas fa-chart-line fa-3x text-muted mb-3"></i>
+                                <p class="text-muted">Klik "Refresh" untuk memuat laporan acara</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detail Report View -->
+                    <div id="reportDetailView" style="display: none;">
+                        <div class="d-flex align-items-center mb-4">
+                            <button class="btn btn-outline-secondary me-3" onclick="backToReportsList()">
+                                <i class="fas fa-arrow-left me-1"></i>Kembali
+                            </button>
+                            <h4 class="mb-0">Detail Laporan</h4>
+                        </div>
+                        
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-body">
+                                <div id="eventDetailInfo" class="mb-4">
+                                    <!-- Event details akan dimuat di sini -->
+                                </div>
+                                
+                                <!-- Stats Cards -->
+                                <div class="row g-3 mb-4">
+                                    <div class="col-md-6">
+                                        <div class="card bg-light border-0 text-center py-3">
+                                            <div class="card-body">
+                                                <div class="text-primary mb-2"><i class="fas fa-users fa-2x"></i></div>
+                                                <h3 id="totalHadir" class="text-primary mb-1">-</h3>
+                                                <p class="mb-0 text-muted small">TOTAL HADIR</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="card bg-light border-0 text-center py-3">
+                                            <div class="card-body">
+                                                <div class="text-warning mb-2"><i class="fas fa-user-times fa-2x"></i></div>
+                                                <h3 id="tidakHadir" class="text-warning mb-1">-</h3>
+                                                <p class="mb-0 text-muted small">TIDAK HADIR</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Log Kehadiran -->
+                                <div class="mb-4">
+                                    <div class="d-flex align-items-center mb-3">
+                                        <i class="fas fa-history text-primary me-2"></i>
+                                        <h5 class="mb-0">Log Kehadiran</h5>
+                                    </div>
+                                    <div id="attendanceLogsList">
+                                        <p class="text-muted text-center py-3">Memuat log kehadiran...</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="profileTab">
+                    <div class="row g-4">
+                        <!-- User Profile Card -->
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-primary text-white border-0">
+                                    <h5 class="mb-0"><i class="fas fa-user me-2"></i>User Profile</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <span class="text-muted">Profile Information</span>
+                                        <button class="btn btn-outline-primary btn-sm" onclick="refreshProfile()">
+                                            <i class="fas fa-sync me-1"></i>Refresh
+                                        </button>
+                                    </div>
+                                    <div id="profileDisplay">
+                                        <div class="text-center py-4">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Loading...</span>
+                                            </div>
+                                            <p class="mt-2 text-muted">Loading profile...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Update Profile Card -->
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-success text-white border-0">
+                                    <h5 class="mb-0"><i class="fas fa-edit me-2"></i>Update Profile</h5>
+                                </div>
+                                <div class="card-body">
+                                    <form id="updateProfileForm">
+                                        <div class="mb-3">
+                                            <label class="form-label fw-bold">Full Name</label>
+                                            <input type="text" id="profileName" class="form-control" placeholder="Enter full name">
+                                        </div>
+                                        <div class="mb-4">
+                                            <label class="form-label fw-bold">Email</label>
+                                            <input type="email" id="profileEmail" class="form-control" placeholder="Enter email address">
+                                        </div>
+                                        <button type="button" class="btn btn-success w-100" onclick="apiUpdateProfile()">
+                                            <i class="fas fa-save me-2"></i>Save Changes
+                                        </button>
+                                    </form>
+                                    <div id="profileUpdateResult" class="mt-3"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Change Password Card -->
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-warning text-dark border-0">
+                                    <h5 class="mb-0"><i class="fas fa-key me-2"></i>Change Password</h5>
+                                </div>
+                                <div class="card-body">
+                                    <form id="changePasswordForm">
+                                        <div class="mb-3">
+                                            <label class="form-label fw-bold">Old Password</label>
+                                            <input type="password" id="oldPassword" class="form-control" placeholder="Enter current password">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-bold">New Password</label>
+                                            <input type="password" id="newPassword" class="form-control" placeholder="Enter new password">
+                                        </div>
+                                        <div class="mb-4">
+                                            <label class="form-label fw-bold">Confirm Password</label>
+                                            <input type="password" id="confirmPassword" class="form-control" placeholder="Confirm new password">
+                                        </div>
+                                        <button type="button" class="btn btn-warning w-100" onclick="apiChangePassword()">
+                                            <i class="fas fa-lock me-2"></i>Change Password
+                                        </button>
+                                    </form>
+                                    <div id="passwordResult" class="mt-3"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Settings Card -->
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-info text-white border-0">
+                                    <h5 class="mb-0"><i class="fas fa-cog me-2"></i>Settings</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-4">
+                                        <div class="form-check form-switch mb-3">
+                                            <input class="form-check-input" type="checkbox" id="notificationSwitch" checked>
+                                            <label class="form-check-label fw-bold" for="notificationSwitch">
+                                                Enable Notifications
+                                            </label>
+                                            <div class="form-text">Receive real-time notifications for events</div>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-primary w-100" onclick="apiUpdateSettings()">
+                                        <i class="fas fa-save me-2"></i>Save Settings
+                                    </button>
+                                    <div id="settingsResult" class="mt-3"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    
+    <script>
+        const BASE_URL = 'http://localhost:8080/api';
+        const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+        let CURRENT_USER = null;
+        let USER_TOKEN = null; // TOKEN DISIMPAN DISINI
+        let ACTIVE_SCANNER_EVENT_ID = null; // Event yang aktif di scanner
+        let FACE_VALIDATION_DATA = null; // Data untuk face validation
+        let SELECTED_GUEST_DATA = null; // Data guest yang dipilih untuk manual check-in
+
+        // ========== FIREBASE CONFIGURATION ==========
+        const firebaseConfig = {
+            // For demo purposes - replace with your Firebase config
+            apiKey: "demo-key-replace-with-actual",
+            authDomain: "eventpass-realtime-demo.firebaseapp.com",
+            databaseURL: "https://eventpass-realtime-demo-default-rtdb.firebaseio.com",
+            projectId: "eventpass-realtime-demo",
+            storageBucket: "eventpass-realtime-demo.appspot.com",
+            messagingSenderId: "123456789012",
+            appId: "1:123456789012:web:demo12345678901234"
+        };
+
+        let firebaseApp = null;
+        let firebaseDb = null;
+        let attendanceRef = null;
+        let FIREBASE_ENABLED = false;
+
+        // Initialize Firebase
+        function initFirebase() {
+            try {
+                if (typeof firebase !== 'undefined') {
+                    firebaseApp = firebase.initializeApp(firebaseConfig);
+                    firebaseDb = firebase.database();
+                    FIREBASE_ENABLED = true;
+                    console.log('Firebase initialized successfully');
+                    
+                    // Setup real-time listeners
+                    setupFirebaseListeners();
+                } else {
+                    console.warn('Firebase SDK not loaded, using fallback polling');
+                    FIREBASE_ENABLED = false;
+                }
+            } catch (error) {
+                console.error('Firebase initialization failed:', error);
+                FIREBASE_ENABLED = false;
+            }
+        }
+
+        // Setup Firebase real-time listeners
+        function setupFirebaseListeners() {
+            if (!FIREBASE_ENABLED || !ACTIVE_SCANNER_EVENT_ID) return;
+
+            // Listen to attendance changes for current event
+            attendanceRef = firebaseDb.ref(`events/${ACTIVE_SCANNER_EVENT_ID}/attendance`);
+            attendanceRef.on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    updateAttendanceUI(data);
+                }
+            });
+
+            // Listen to new check-ins
+            const checkinsRef = firebaseDb.ref(`events/${ACTIVE_SCANNER_EVENT_ID}/recent_checkins`);
+            checkinsRef.limitToLast(1).on('child_added', (snapshot) => {
+                const checkin = snapshot.val();
+                if (checkin) {
+                    showCheckinNotification(checkin);
+                }
+            });
+        }
+
+        // Update Firebase with new attendance data
+        function updateFirebaseAttendance(eventId, attendanceData) {
+            if (!FIREBASE_ENABLED || !firebaseDb) return;
+
+            const updates = {};
+            updates[`events/${eventId}/attendance`] = {
+                total_registered: attendanceData.totalRegistered,
+                total_attended: attendanceData.totalAttended,
+                attendance_rate: attendanceData.attendanceRate,
+                last_updated: firebase.database.ServerValue.TIMESTAMP
+            };
+
+            firebaseDb.ref().update(updates);
+        }
+
+        // Add new check-in to Firebase
+        function addFirebaseCheckin(eventId, checkinData) {
+            if (!FIREBASE_ENABLED || !firebaseDb) return;
+
+            const checkinRef = firebaseDb.ref(`events/${eventId}/recent_checkins`).push();
+            checkinRef.set({
+                guest_name: checkinData.guestName,
+                category: checkinData.category,
+                timestamp: firebase.database.ServerValue.TIMESTAMP,
+                scanner_device: navigator.userAgent.substring(0, 50)
+            });
+        }
+
+        // ========== AI FACE RECOGNITION SETUP ==========
+        let AI_MODELS_LOADED = false;
+        const AI_TIMEOUT = 15000; // 15 detik timeout
+
+        async function loadModels() {
+            const statusDiv = document.getElementById('modelStatus');
+            const indicator = document.getElementById('aiStatusIndicator');
+
+            statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Loading Face Recognition AI Models...';
+
+            // Update indicator to loading
+            if (indicator) {
+                indicator.className = 'badge bg-warning small';
+                indicator.textContent = 'AI Loading...';
+            }
+
+            try {
+                // Wrapper dengan timeout untuk mencegah hanging
+                const loadWithTimeout = async (promise, timeoutMs) => {
+                    const timeout = new Promise((_, reject) =>
+                        setTimeout(() => reject(new Error('Timeout')), timeoutMs)
+                    );
+                    return Promise.race([promise, timeout]);
+                };
+
+                // Load models dengan timeout
+                await loadWithTimeout(
+                    Promise.all([
+                        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+                        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+                    ]),
+                    AI_TIMEOUT
+                );
+
+                AI_MODELS_LOADED = true;
+                statusDiv.className = 'alert alert-success text-center py-2 shadow-sm';
+                statusDiv.innerHTML = '<i class="fas fa-check-circle me-2"></i>Face Recognition AI Ready!';
+
+                // Update indicator to ready
+                if (indicator) {
+                    indicator.className = 'badge bg-success small';
+                    indicator.textContent = 'AI Ready';
+                }
+
+                console.log('AI Models loaded successfully');
+
+            } catch (error) {
+                console.error('AI Model loading failed:', error);
+                AI_MODELS_LOADED = false;
+
+                if (error.message === 'Timeout') {
+                    statusDiv.className = 'alert alert-warning text-center py-2';
+                    statusDiv.innerHTML = '<i class="fas fa-clock me-2"></i>AI Loading Timeout - Continue without Face Recognition';
+
+                    // Update indicator to timeout
+                    if (indicator) {
+                        indicator.className = 'badge bg-warning small';
+                        indicator.textContent = 'AI Timeout';
+                    }
+                } else {
+                    statusDiv.className = 'alert alert-danger text-center py-2';
+                    statusDiv.innerHTML = `
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-exclamation-triangle me-2"></i>AI Failed: ${error.message}</span>
+                            <button class="btn btn-sm btn-outline-light" onclick="retryLoadModels()">Retry</button>
+                        </div>
+                    `;
+
+                    // Update indicator to error
+                    if (indicator) {
+                        indicator.className = 'badge bg-danger small';
+                        indicator.textContent = 'AI Failed';
+                    }
+                }
+            }
+        }
+
+        // Retry function untuk AI models
+        async function retryLoadModels() {
+            console.log('Retrying AI model loading...');
+            const indicator = document.getElementById('aiStatusIndicator');
+
+            // Update indicator to retrying
+            if (indicator) {
+                indicator.className = 'badge bg-info small';
+                indicator.textContent = 'Retrying...';
+            }
+
+            await loadModels();
+        }
+
+        // Check AI status function
+        function getAIStatus() {
+            return AI_MODELS_LOADED ? 'ready' : 'unavailable';
+        }
+
+        // Initialize when DOM ready
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('DOM loaded, initializing...');
+            loadModels();
+            initFirebase();
+            
+            // Add event listener for Reports tab
+            const reportTabButton = document.querySelector('[data-bs-target="#reportTab"]');
+            if (reportTabButton) {
+                reportTabButton.addEventListener('shown.bs.tab', function () {
+                    // Load reports when tab is first shown
+                    if (!document.getElementById('eventReportsList').innerHTML.includes('col-12 mb-3')) {
+                        loadEventReports();
+                    }
+                });
+            }
+            
+            // Add event listener for Profile tab
+            const profileTabButton = document.querySelector('[data-bs-target="#profileTab"]');
+            if (profileTabButton) {
+                profileTabButton.addEventListener('shown.bs.tab', function () {
+                    // Load profile when tab is shown
+                    loadUserProfile();
+                });
+            }
+        });
+
+        // ========== FACE IMAGE PROCESSING ==========
+        async function processFaceImage() {
+            const input = document.getElementById('guestPhoto');
+            const preview = document.getElementById('imagePreview');
+            const status = document.getElementById('aiLoading');
+            const resultMsg = document.getElementById('aiResult');
+            const btnSave = document.getElementById('btnSaveGuest');
+            const vectorInput = document.getElementById('faceVectorInput');
+
+            resultMsg.classList.add('hidden');
+            vectorInput.classList.add('hidden');
+            btnSave.disabled = true;
+
+            if (input.files && input.files[0]) {
+                status.classList.remove('hidden');
+                status.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reading image...';
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                };
+                preview.onload = async () => {
+                    if (!AI_MODELS_LOADED) {
+                        // Fallback jika AI tidak tersedia
+                        status.innerHTML = '<i class="fas fa-info-circle"></i> Photo uploaded (AI not available)';
+                        await new Promise(r => setTimeout(r, 500));
+
+                        vectorInput.value = JSON.stringify([]); // Empty vector sebagai placeholder
+                        status.classList.add('hidden');
+                        resultMsg.classList.remove('hidden');
+                        resultMsg.innerHTML = '<div class="alert alert-info py-2 small"><i class="fas fa-check me-1"></i>Photo uploaded without AI analysis</div>';
+                        vectorInput.classList.remove('hidden');
+                        btnSave.disabled = false;
+                        return;
+                    }
+
+                    // AI Processing jika tersedia
+                    status.innerHTML = '<i class="fas fa-cog fa-spin"></i> Analyzing face with AI...';
+                    await new Promise(r => setTimeout(r, 100));
+
+                    try {
+                        const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+                        const detection = await faceapi.detectSingleFace(preview, options).withFaceLandmarks().withFaceDescriptor();
+
+                        if (detection) {
+                            const vectorArray = Array.from(detection.descriptor);
+                            vectorInput.value = JSON.stringify(vectorArray);
+                            status.classList.add('hidden');
+                            resultMsg.classList.remove('hidden');
+                            resultMsg.innerHTML = '<div class="alert alert-success py-2 small"><i class="fas fa-check-circle me-1"></i>Face detected and analyzed!</div>';
+                            vectorInput.classList.remove('hidden');
+                            btnSave.disabled = false;
+                        } else {
+                            status.innerHTML = '<span class="text-warning fw-bold"><i class="fas fa-exclamation-triangle"></i> No clear face detected. Photo saved without AI data.</span>';
+                            vectorInput.value = JSON.stringify([]);
+                            resultMsg.classList.remove('hidden');
+                            resultMsg.innerHTML = '<div class="alert alert-warning py-2 small"><i class="fas fa-exclamation-triangle me-1"></i>No face detected, but photo can still be used</div>';
+                            vectorInput.classList.remove('hidden');
+                            btnSave.disabled = false;
+                        }
+                    } catch (e) {
+                        console.error('Face detection error:', e);
+                        status.innerHTML = `<span class="text-danger">AI Error: ${e.message}</span>`;
+                        // Tetap izinkan save tanpa AI data
+                        vectorInput.value = JSON.stringify([]);
+                        resultMsg.classList.remove('hidden');
+                        resultMsg.innerHTML = '<div class="alert alert-warning py-2 small"><i class="fas fa-exclamation-triangle me-1"></i>AI processing failed, photo saved without analysis</div>';
+                        vectorInput.classList.remove('hidden');
+                        btnSave.disabled = false;
+                    }
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // ========== AUTHENTICATION ==========
+        async function apiLogin() {
+            const email = document.getElementById('loginEmail').value;
+            const pass = document.getElementById('loginPass').value;
+            const resultDiv = document.getElementById('loginResult');
+
+            if (!email || !pass) {
+                resultDiv.innerHTML = `<div class="alert alert-danger py-2 small text-center">Email dan Password harus diisi</div>`;
+                return;
+            }
+
+            showLoading(true);
+
+            try {
+                const res = await fetch(BASE_URL + '/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, password: pass })
+                });
+                const data = await res.json();
+                showLoading(false);
+
+                if (res.status === 200 && data.status === 200) {
+                    console.log('Login successful:', data);
+                    CURRENT_USER = data.data;
+                    USER_TOKEN = data.token;
+
+                    document.getElementById('authSection').classList.add('hidden');
+                    document.getElementById('dashboardSection').classList.remove('hidden');
+                    document.getElementById('btnLogout').classList.remove('hidden');
+
+                    const statusBadge = document.getElementById('userStatus');
+                    statusBadge.className = 'badge bg-success p-2';
+                    statusBadge.innerHTML = `<i class="fas fa-user-check me-1"></i>Logged in: ${CURRENT_USER.fullName}`;
+
+                    // --- PERBAIKAN URUTAN LOADING ---
+                    console.log('Initializing dashboard...');
+
+                    try {
+                        // 1. Load Kategori dulu (Dropdown)
+                        console.log('Loading categories...');
+                        await apiGetCategories();
+
+                        // 2. Load Events dulu (PENTING: pakai await agar ACTIVE_EVENT_ID ter-set sebelum load guests)
+                        console.log('Loading events...');
+                        await apiGetEvents();
+
+                        // 3. Baru Load Guests (Sesuai Event yang aktif)
+                        console.log('Loading guests...');
+                        apiGetGuests();
+
+                        console.log('Dashboard initialization complete');
+                    } catch (e) {
+                        console.error('Error during dashboard initialization:', e);
+                        showError('Error loading dashboard: ' + e.message);
+                    }
+                } else {
+                    let errorMsg = data.message || 'Login Gagal';
+                    if (data.messages) {
+                        if (typeof data.messages === 'object') {
+                            errorMsg = Object.values(data.messages).join('<br>');
+                        } else {
+                            errorMsg = data.messages;
+                        }
+                    }
+                    resultDiv.innerHTML = `<div class="alert alert-danger py-2 small text-center"><i class="fas fa-exclamation-circle me-1"></i>${errorMsg}</div>`;
+                }
+            } catch (e) {
+                showLoading(false);
+                resultDiv.innerHTML = `<div class="alert alert-danger py-2 small text-center">Error: ${e.message}</div>`;
+            }
+        }
+
+        async function apiRegister() {
+            const name = document.getElementById('regName').value;
+            const email = document.getElementById('regEmail').value;
+            const pass = document.getElementById('regPass').value;
+            const resultDiv = document.getElementById('registerResult');
+
+            if (!name || !email || !pass) {
+                resultDiv.innerHTML = `<div class="alert alert-danger py-2 small">Semua kolom wajib diisi!</div>`;
+                return;
+            }
+
+            showLoading(true);
+
+            try {
+                const body = { fullName: name, email: email, password: pass };
+                const res = await fetch(BASE_URL + '/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+
+                const data = await res.json();
+                showLoading(false);
+
+                if (res.status === 201 || data.status === 201) {
+                    resultDiv.innerHTML = `<div class="alert alert-success py-2 small"><i class="fas fa-check me-1"></i>Registrasi Berhasil! Silakan Login.</div>`;
+                    document.getElementById('loginEmail').value = email;
+                    document.getElementById('loginPass').value = "";
+                    setTimeout(() => {
+                        const loginTab = new bootstrap.Tab(document.querySelector('#login-tab'));
+                        loginTab.show();
+                        resultDiv.innerHTML = '';
+                        document.getElementById('regName').value = '';
+                        document.getElementById('regEmail').value = '';
+                        document.getElementById('regPass').value = '';
+                    }, 1500);
+                } else {
+                    let errorMsg = data.message || 'Registrasi Gagal';
+                    if (typeof data.messages === 'object') {
+                        errorMsg = Object.values(data.messages).join('<br>');
+                    }
+                    resultDiv.innerHTML = `<div class="alert alert-danger py-2 small">${errorMsg}</div>`;
+                }
+            } catch (e) {
+                showLoading(false);
+                resultDiv.innerHTML = `<div class="alert alert-danger py-2 small">Error: ${e.message}</div>`;
+            }
+        }
+
+        function logout() { location.reload(); }
+
+        // ========== EVENTS (UPDATED FOR INTERFACE MOCKUP) ==========
+        async function apiSaveEvent() {
+            if (!CURRENT_USER) return;
+
+            const eventId = document.getElementById('editEventId').value;
+            const name = document.getElementById('eventName').value;
+            const date = document.getElementById('eventDate').value;
+            const time = document.getElementById('eventTime').value;
+            const loc = document.getElementById('eventLocation').value;
+            const desc = document.getElementById('eventDescription').value;
+
+            if (!name || !date) { showError('Nama dan Tanggal wajib diisi'); return; }
+
+            showLoading(true);
+
+            const body = {
+                userID: CURRENT_USER.id,
+                name: name,
+                date: date,
+                time: time,
+                location: loc,
+                description: desc
+            };
+
+            let res;
+            if (eventId) {
+                // Update via PUT (harus handle authorization manual karena PUT request)
+                res = await fetch(BASE_URL + '/events/' + eventId, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + USER_TOKEN
+                    },
+                    body: JSON.stringify(body)
+                }).then(r => r.json());
+            } else {
+                res = await postJson('/events', body);
+            }
+
+            showLoading(false);
+
+            if (res.status === 201 || res.status === 200) {
+                showSuccess(eventId ? 'Acara berhasil diperbarui!' : 'Acara berhasil dibuat!');
+                resetEventForm();
+                apiGetEvents();
+            } else {
+                showError('Gagal: ' + JSON.stringify(res.messages));
+            }
+        }
+
+        let ACTIVE_EVENT_ID = null;
+        let ACTIVE_EVENT_NAME = null;
+        let IS_MANUAL_SELECTION = false; // Flag untuk mencegah auto-lock override pilihan manual
+
+        // 1. UPDATE: apiGetEvents dengan "Auto-Lock System"
+        async function apiGetEvents() {
+            const container = document.getElementById('eventListContainer');
+            // Element indikator di Form Guest
+            const activeIndicator = document.getElementById('activeEventIndicator');
+            const activeEventNameDisplay = document.getElementById('activeEventName');
+
+            container.innerHTML = `<div class="col-12 text-center py-5 text-muted"><i class="fas fa-spinner fa-spin me-2"></i>Memuat data...</div>`;
+
+            const res = await getData(`/events?userID=${CURRENT_USER.id}`);
+            container.innerHTML = '';
+
+            if (Array.isArray(res) && res.length > 0) {
+
+                // --- LOGIKA AUTO-LOCK (PINTAR) ---
+                const today = new Date().toISOString().split('T')[0]; // Tanggal Hari Ini (YYYY-MM-DD)
+                let bestMatchEvent = null;
+                let minDiff = Infinity;
+
+                res.forEach(evt => {
+                    // Cari Event Hari Ini atau Terdekat
+                    const diff = new Date(evt.date) - new Date(today);
+                    // Jika hari ini (diff == 0) atau masa depan (diff > 0) dan lebih dekat dari sebelumnya
+                    if (diff >= 0 && diff < minDiff) {
+                        minDiff = diff;
+                        bestMatchEvent = evt;
+                    }
+
+                    // Render Kartu (Visual Saja)
+                    const cardHtml = `
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card h-100 shadow-sm border-0">
+                            <div class="card-header bg-primary text-white border-0 py-3" style="border-radius: 12px 12px 0 0;">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <h5 class="card-title fw-bold mb-0 text-truncate" style="max-width: 85%;">${evt.name}</h5>
+                                    <div class="dropdown">
+                                        <button class="btn btn-link text-white p-0" type="button" data-bs-toggle="dropdown"><i class="fas fa-ellipsis-v"></i></button>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow">
+                                            <li><a class="dropdown-item" href="#" onclick="prepEditEvent('${evt.id}', '${evt.name}', '${evt.date}', '${evt.time}', '${evt.location}', '${evt.description}')">Edit</a></li>
+                                            <li><a class="dropdown-item text-danger" href="#" onclick="apiDeleteEvent('${evt.id}')">Hapus</a></li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <small class="text-muted d-block mb-3"><i class="far fa-calendar-alt me-1"></i> ${evt.date} &bull; ${evt.time}</small>
+                                <button class="btn btn-outline-success w-100 btn-sm mb-2 fw-bold" onclick="downloadAllEventQRs('${evt.id}', '${evt.name}')">
+                                    <i class="fas fa-file-archive me-1"></i> Download QR (.ZIP)
+                                </button>
+                                <div class="row g-2">
+                                    <div class="col-6"><button class="btn btn-outline-secondary w-100 btn-sm" onclick="goToManageGuests('${evt.id}', '${evt.name}')"><i class="fas fa-user-plus"></i> Peserta</button></div>
+                                    <div class="col-6"><button class="btn btn-primary w-100 btn-sm" onclick="goToScanner('${evt.id}')">Scan</button></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                    container.innerHTML += cardHtml;
+                });
+
+                // EKSEKUSI AUTO-LOCK (Hanya jika belum ada pilihan manual)
+                if (bestMatchEvent && !IS_MANUAL_SELECTION) {
+                    ACTIVE_EVENT_ID = bestMatchEvent.id;
+                    ACTIVE_EVENT_NAME = bestMatchEvent.name;
+
+                    // Tampilkan Info di Form Guest bahwa sistem sudah mengunci event ini
+                    if (activeIndicator) {
+                        activeIndicator.classList.remove('hidden');
+                        activeEventNameDisplay.innerText = `${ACTIVE_EVENT_NAME} (${bestMatchEvent.date}) - AUTO`;
+                        // Ubah tombol simpan jadi lebih informatif
+                        document.getElementById('btnSaveGuest').innerHTML = `<i class="fas fa-save me-1"></i>Simpan ke "${ACTIVE_EVENT_NAME.substring(0, 10)}..."`;
+                    }
+
+                    // Auto-select for scanner juga
+                    if (!ACTIVE_SCANNER_EVENT_ID) {
+                        console.log('Auto-selecting event for scanner:', bestMatchEvent.id, bestMatchEvent.name);
+                        setScannerEvent(bestMatchEvent.id);
+                    }
+                } else if (!bestMatchEvent && !IS_MANUAL_SELECTION) {
+                    ACTIVE_EVENT_ID = null; // Tidak ada event aktif (Mungkin semua event masa lalu)
+                }
+
+            } else {
+                container.innerHTML = `<div class="col-12 text-center text-muted">Belum ada acara. Buat acara dulu.</div>`;
+            }
+        }
+
+        function goToGuestTab() {
+            const triggerEl = document.querySelector('#myTab button[data-bs-target="#guestTab"]');
+            const tab = new bootstrap.Tab(triggerEl);
+            tab.show();
+        }
+
+        async function apiDeleteEvent(id) {
+            if (!confirm("Yakin ingin menghapus acara ini? Semua data tamu & tiket terkait akan ikut terhapus.")) return;
+            showLoading(true);
+            const headers = {};
+            if (USER_TOKEN) headers['Authorization'] = 'Bearer ' + USER_TOKEN;
+            try {
+                const res = await fetch(BASE_URL + '/events/' + id, { method: 'DELETE', headers: headers });
+                const json = await res.json();
+                showLoading(false);
+                if (res.ok) {
+                    showSuccess('Acara berhasil dihapus');
+                    apiGetEvents();
+                } else {
+                    showError('Gagal menghapus: ' + (json.message || 'Error API'));
+                }
+            } catch (e) {
+                showLoading(false);
+                showError('Error: ' + e.message);
+            }
+        }
+
+        function prepEditEvent(id, name, date, time, loc, desc) {
+            document.getElementById('formTitle').innerHTML = '<i class="fas fa-edit me-2 text-warning"></i>Edit Acara';
+            document.getElementById('btnSaveEvent').innerHTML = '<i class="fas fa-sync me-1"></i>Update Acara';
+            document.getElementById('btnSaveEvent').className = 'btn btn-warning w-100 fw-bold text-white';
+            document.getElementById('btnCancelEdit').classList.remove('hidden');
+
+            document.getElementById('editEventId').value = id;
+            document.getElementById('eventName').value = name;
+            document.getElementById('eventDate').value = date;
+            document.getElementById('eventTime').value = time;
+            document.getElementById('eventLocation').value = (loc === 'undefined' || loc === 'null') ? '' : loc;
+            document.getElementById('eventDescription').value = (desc === 'undefined' || desc === 'null') ? '' : desc;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetEventForm() {
+            document.getElementById('formTitle').innerHTML = '<i class="fas fa-plus-circle me-2"></i>Buat Acara Baru';
+            document.getElementById('btnSaveEvent').innerHTML = '<i class="fas fa-save me-1"></i>Simpan Acara';
+            document.getElementById('btnSaveEvent').className = 'btn btn-primary w-100 fw-bold';
+            document.getElementById('btnCancelEdit').classList.add('hidden');
+
+            document.getElementById('editEventId').value = '';
+            document.getElementById('eventName').value = '';
+            document.getElementById('eventDate').value = '';
+            document.getElementById('eventTime').value = '08:00';
+            document.getElementById('eventLocation').value = '';
+            document.getElementById('eventDescription').value = '';
+        }
+
+        // 3. UPDATE: Navigasi "Kelola" (Fix Variables)
+        function goToManageGuests(eventId, eventName) {
+            console.log('goToManageGuests called with:', { eventId, eventName }); // DEBUG
+
+            // A. Update Variabel Global (PENTING!)
+            ACTIVE_EVENT_ID = eventId;
+            ACTIVE_EVENT_NAME = eventName;
+            IS_MANUAL_SELECTION = true; // Mark sebagai pilihan manual
+
+            // B. Pindah Tab
+            const triggerEl = document.querySelector('#myTab button[data-bs-target="#guestTab"]');
+            const tab = new bootstrap.Tab(triggerEl);
+            tab.show();
+
+            // C. Update Tampilan "Auto-Linked" di Form Guest
+            document.getElementById('activeEventIndicator').classList.remove('hidden');
+            document.getElementById('noEventWarning').classList.add('hidden');
+            document.getElementById('activeEventName').innerText = `${eventName} - MANUAL`;
+
+            // D. Update Tombol Simpan
+            document.getElementById('btnSaveGuest').innerHTML = `<i class="fas fa-save me-1"></i>Simpan ke "${eventName.substring(0, 10)}..."`;
+
+            // E. REFRESH TABEL PESERTA (Agar langsung muncul data event ini)
+            apiGetGuests();
+        }
+
+        // Fungsi Keluar dari Mode Event (Kembali ke Mode Umum)
+        function exitEventMode() {
+            // Clear global variables
+            ACTIVE_EVENT_ID = null;
+            ACTIVE_EVENT_NAME = null;
+            IS_MANUAL_SELECTION = false; // Reset flag manual
+
+            // Update UI
+            document.getElementById('activeEventIndicator').classList.add('hidden');
+            document.getElementById('noEventWarning').classList.remove('hidden');
+            document.getElementById('activeEventName').innerText = '';
+            document.getElementById('btnSaveGuest').innerHTML = `<i class="fas fa-save me-1"></i>Simpan Peserta`;
+
+            // Refresh table to show all guests
+            apiGetGuests();
+        }
+
+        function goToScanner(eventId) {
+            const triggerEl = document.querySelector('#myTab button[data-bs-target="#scannerTab"]');
+            const tab = new bootstrap.Tab(triggerEl);
+            tab.show();
+
+            // Set active scanner event
+            setScannerEvent(eventId);
+        }
+
+        function setScannerEvent(eventId) {
+            ACTIVE_SCANNER_EVENT_ID = eventId;
+
+            // Find event name from current events list
+            const eventNameEl = document.getElementById('scannerEventName');
+
+            // Set loading state
+            eventNameEl.textContent = 'Loading event name...';
+
+            console.log('Setting scanner event ID:', eventId);
+
+            // Get event details from API
+            getData(`/events/${eventId}`).then(res => {
+                console.log('Event details response:', res);
+
+                if (res && res.status === 200 && res.data) {
+                    const eventName = res.data.name || res.data.eventName || `Event ID: ${eventId}`;
+                    console.log('Event name found:', eventName);
+                    eventNameEl.textContent = eventName;
+                } else if (res && res.name) {
+                    // Handle direct response without wrapper
+                    const eventName = res.name || `Event ID: ${eventId}`;
+                    console.log('Event name found (direct):', eventName);
+                    eventNameEl.textContent = eventName;
+                } else {
+                    console.warn('Event name not found, using ID:', eventId);
+                    eventNameEl.textContent = `Event ID: ${eventId}`;
+                }
+            }).catch((error) => {
+                console.error('Error loading event details:', error);
+                eventNameEl.textContent = `Event ID: ${eventId}`;
+            });
+
+            // Enable scanner buttons
+            document.getElementById('btnGetStats').disabled = false;
+            document.getElementById('btnAutoRefresh').disabled = false;
+
+            // Face validate button will be enabled when photo is processed
+            document.getElementById('btnAutoRefresh').disabled = false;
+
+            // Load initial attendance data
+            apiGetAttendance();
+        }
+
+        function toggleAutoRefresh() {
+            const btn = document.getElementById('btnAutoRefresh');
+            const textEl = document.getElementById('autoRefreshText');
+
+            if (attendanceInterval) {
+                // Stop auto-refresh
+                stopAttendanceAutoRefresh();
+                btn.className = 'btn btn-outline-success btn-sm';
+                btn.innerHTML = '<i class="fas fa-play me-1"></i><span id="autoRefreshText">Auto</span>';
+            } else {
+                // Start auto-refresh
+                startAttendanceAutoRefresh();
+                btn.className = 'btn btn-success btn-sm';
+                btn.innerHTML = '<i class="fas fa-pause me-1"></i><span id="autoRefreshText">Auto ON</span>';
+            }
+        }
+
+        function clearScannerEvent() {
+            ACTIVE_SCANNER_EVENT_ID = null;
+            document.getElementById('scannerEventName').textContent = 'Pilih Event Terlebih Dahulu';
+
+            // Disable scanner buttons
+            document.getElementById('btnGetStats').disabled = true;
+            document.getElementById('btnAutoRefresh').disabled = true;
+            document.getElementById('btnFaceValidate').disabled = true;
+
+            // Reset auto-refresh button
+            const autoBtn = document.getElementById('btnAutoRefresh');
+            autoBtn.className = 'btn btn-outline-success btn-sm';
+            autoBtn.innerHTML = '<i class="fas fa-play me-1"></i><span id="autoRefreshText">Auto</span>';
+
+            // Clear all inputs and results
+            document.getElementById('guestSearchResults').style.display = 'none';
+            document.getElementById('searchGuestName').value = '';
+            document.getElementById('selectedGuestInfo').style.display = 'none';
+            document.getElementById('scanQRInput').value = '';
+            document.getElementById('faceValidationPhoto').value = '';
+            document.getElementById('facePreviewContainer').style.display = 'none';
+
+            // Clear result divs
+            document.getElementById('scanResult').innerHTML = '';
+            document.getElementById('faceResult').innerHTML = '';
+            document.getElementById('manualResult').innerHTML = '';
+
+            // Clear global states
+            SELECTED_GUEST_DATA = null;
+            FACE_VALIDATION_DATA = null;
+
+            // Stop auto-refresh
+            stopAttendanceAutoRefresh();
+
+            // Clear attendance display
+            document.getElementById('attendanceLog').innerHTML = '<div class="text-muted text-center py-4">Pilih event untuk melihat statistik kehadiran</div>';
+
+            // Switch back to events tab
+            const triggerEl = document.querySelector('#myTab button[data-bs-target="#eventsTab"]');
+            const tab = new bootstrap.Tab(triggerEl);
+            tab.show();
+        }
+
+        // Search guests for scanner functionality
+        let searchTimeout;
+        async function searchGuestsForScanner(query) {
+            clearTimeout(searchTimeout);
+            const resultsDiv = document.getElementById('guestSearchResults');
+
+            if (!query || query.length < 2) {
+                resultsDiv.style.display = 'none';
+                return;
+            }
+
+            if (!ACTIVE_SCANNER_EVENT_ID) {
+                resultsDiv.innerHTML = '<div class="p-2 text-muted small">No event selected</div>';
+                resultsDiv.style.display = 'block';
+                return;
+            }
+
+            searchTimeout = setTimeout(async () => {
+                try {
+                    // Use new search endpoint
+                    console.log('Searching participants for event ID:', ACTIVE_SCANNER_EVENT_ID);
+                    const res = await getData(`/scanner/search/${ACTIVE_SCANNER_EVENT_ID}?q=${encodeURIComponent(query)}`);
+                    console.log('Search API response:', res);
+                    console.log('Response status:', res.status);
+                    console.log('Response data:', res.data);
+
+                    if (res.status === 200 && res.data) {
+                        const eventGuests = Array.isArray(res.data) ? res.data : [];
+                        console.log('Participants data:', eventGuests);
+                        // Data already filtered by server, no need to filter again
+                        const filteredGuests = eventGuests;
+
+                        if (filteredGuests.length > 0) {
+                            resultsDiv.innerHTML = filteredGuests.map(participant => {
+                                // Get participant data from new API response
+                                const guestName = participant.fullName || 'Nama tidak diketahui';
+                                const category = participant.category || 'Reguler';
+                                const institution = participant.affiliation || 'Peserta Event';
+                                const email = participant.email || 'Tidak tersedia';
+
+                                const statusBadge = participant.status === 'hadir' ? 
+                                    '<span class="badge bg-success ms-2">Hadir</span>' : 
+                                    '<span class="badge bg-secondary ms-2">Belum Hadir</span>';
+                                
+                                return `
+                                    <div class="p-3 hover-bg-light cursor-pointer border-bottom" onclick="selectGuestForCheckin('${guestName}', ${participant.guestID}, '${category}', '${institution}', '${email}', ${participant.id}, '${participant.status}')">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div class="flex-grow-1">
+                                                <div class="fw-bold text-dark">${guestName} ${statusBadge}</div>
+                                                <div class="text-primary small">${category} • ${institution}</div>
+                                                <div class="text-muted small">${email}</div>
+                                            </div>
+                                            <button class="btn ${participant.status === 'hadir' ? 'btn-success' : 'btn-primary'} btn-sm" 
+                                                    onclick="event.stopPropagation(); selectGuestForCheckin('${guestName}', ${participant.guestID}, '${category}', '${institution}', '${email}', ${participant.id}, '${participant.status}')" 
+                                                    ${participant.status === 'hadir' ? 'disabled' : ''}>
+                                                ${participant.status === 'hadir' ? 'Sudah Hadir' : 'Check-in'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('');
+                        } else {
+                            resultsDiv.innerHTML = '<div class="p-3 text-muted text-center"><i class="fas fa-search me-2"></i>Tidak ada peserta terdaftar ditemukan</div>';
+                        }
+
+                        resultsDiv.style.display = 'block';
+                    }
+                } catch (error) {
+                    console.error('Search error:', error);
+                    resultsDiv.innerHTML = '<div class="p-2 text-danger small">Search failed</div>';
+                    resultsDiv.style.display = 'block';
+                }
+            }, 300);
+        }
+
+        function selectGuestForCheckin(guestName, guestId, category, institution, email, ticketId, status) {
+            // Don't allow selection if already checked in
+            if (status === 'hadir') {
+                showError('Peserta ini sudah melakukan check-in sebelumnya');
+                return;
+            }
+            
+            SELECTED_GUEST_DATA = {
+                id: guestId,
+                name: guestName,
+                category: category,
+                institution: institution,
+                email: email,
+                ticketId: ticketId
+            };
+
+            // Hide search results
+            document.getElementById('searchGuestName').value = '';
+            document.getElementById('guestSearchResults').style.display = 'none';
+
+            // Show selected guest info
+            const selectedInfo = document.getElementById('selectedGuestInfo');
+            document.getElementById('selectedGuestName').textContent = guestName;
+            document.getElementById('selectedGuestDetails').innerHTML = `${category} • ${institution}<br><small class="text-muted">${email}</small>`;
+            selectedInfo.style.display = 'block';
+        }
+
+        async function checkInSelectedGuest() {
+            if (!SELECTED_GUEST_DATA) {
+                showError('Tidak ada tamu yang dipilih');
+                return;
+            }
+
+            if (!ACTIVE_SCANNER_EVENT_ID) {
+                showError('Tidak ada event aktif yang dipilih');
+                return;
+            }
+
+            console.log('Manual check-in request:', {
+                guestName: SELECTED_GUEST_DATA.name,
+                eventID: ACTIVE_SCANNER_EVENT_ID,
+                guestData: SELECTED_GUEST_DATA
+            });
+
+            showLoading(true);
+            const res = await postJson('/scanner/manual', {
+                guestName: SELECTED_GUEST_DATA.name,
+                eventID: ACTIVE_SCANNER_EVENT_ID
+            });
+            console.log('Manual check-in response:', res);
+            showLoading(false);
+
+            const resultDiv = document.getElementById('manualResult');
+
+            if (res.status === 200) {
+                const data = res.data;
+                const attendanceTime = new Date().toLocaleString();
+
+                resultDiv.innerHTML = `
+                    <div class="alert alert-success">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <strong><i class="fas fa-user-check me-2 text-success"></i>Check-in Berhasil!</strong>
+                            <span class="badge bg-success">Terdaftar</span>
+                        </div>
+                        <div class="small">
+                            <strong>Peserta:</strong> ${SELECTED_GUEST_DATA.name}<br>
+                            <strong>Kategori:</strong> ${SELECTED_GUEST_DATA.category}<br>
+                            <strong>Institusi:</strong> ${SELECTED_GUEST_DATA.institution}<br>
+                            <strong>Waktu:</strong> ${attendanceTime}
+                        </div>
+                        ${data.attendanceLog?.isFirstScan === false ? '<div class="alert alert-warning alert-sm mt-2 py-1"><i class="fas fa-info-circle me-1"></i>Peserta sudah pernah check-in sebelumnya</div>' : ''}
+                    </div>
+                `;
+
+                // Clear selection
+                SELECTED_GUEST_DATA = null;
+                document.getElementById('selectedGuestInfo').style.display = 'none';
+
+                // Refresh attendance
+                setTimeout(() => apiGetAttendance(true), 1000);
+            } else {
+                resultDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <strong><i class="fas fa-times-circle me-2 text-danger"></i>Check-in Gagal</strong>
+                            <span class="badge bg-danger">Error</span>
+                        </div>
+                        <div class="small">${res.message || 'Peserta tidak ditemukan atau tidak terdaftar untuk event ini'}</div>
+                    </div>
+                `;
+            }
+        }
+
+        // Hide search results when clicking outside
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('#searchGuestName') && !e.target.closest('#guestSearchResults')) {
+                document.getElementById('guestSearchResults').style.display = 'none';
+            }
+        });
+
+        // ========== FACE RECOGNITION VALIDATION ==========
+        async function processFaceValidation(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const previewContainer = document.getElementById('facePreviewContainer');
+            const preview = document.getElementById('facePreview');
+            const btnValidate = document.getElementById('btnFaceValidate');
+            const resultDiv = document.getElementById('faceResult');
+
+            // Show preview
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                preview.src = e.target.result;
+                previewContainer.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+
+            // Process face if AI is available
+            if (AI_MODELS_LOADED) {
+                resultDiv.innerHTML = '<div class="text-info small"><i class="fas fa-spinner fa-spin me-1"></i>Processing face...</div>';
+
+                preview.onload = async () => {
+                    try {
+                        const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+                        const detection = await faceapi.detectSingleFace(preview, options).withFaceLandmarks().withFaceDescriptor();
+
+                        if (detection) {
+                            FACE_VALIDATION_DATA = Array.from(detection.descriptor);
+                            btnValidate.disabled = false;
+                            resultDiv.innerHTML = '<div class="text-success small"><i class="fas fa-check-circle me-1"></i>Face detected and ready for validation</div>';
+                        } else {
+                            FACE_VALIDATION_DATA = null;
+                            btnValidate.disabled = true;
+                            resultDiv.innerHTML = '<div class="text-warning small"><i class="fas fa-exclamation-triangle me-1"></i>No clear face detected. Please try another photo.</div>';
+                        }
+                    } catch (error) {
+                        console.error('Face processing error:', error);
+                        FACE_VALIDATION_DATA = null;
+                        btnValidate.disabled = true;
+                        resultDiv.innerHTML = '<div class="text-danger small"><i class="fas fa-times-circle me-1"></i>Face processing failed</div>';
+                    }
+                };
+            } else {
+                btnValidate.disabled = false;
+                resultDiv.innerHTML = '<div class="text-info small"><i class="fas fa-info-circle me-1"></i>AI not available - manual validation only</div>';
+            }
+        }
+
+        async function validateWithFace() {
+            if (!ACTIVE_SCANNER_EVENT_ID) {
+                showError('No active event selected');
+                return;
+            }
+
+            showLoading(true);
+            const resultDiv = document.getElementById('faceResult');
+
+            try {
+                // Get all registered participants for the event using search endpoint
+                const res = await getData(`/scanner/search/${ACTIVE_SCANNER_EVENT_ID}`);
+                console.log('Face validation API response:', res);
+
+                if (res.status === 200 && res.data) {
+                    const eventGuests = Array.isArray(res.data) ? res.data : [];
+                    console.log('Event guests data:', eventGuests);
+                    let matchedGuest = null;
+                    let highestSimilarity = 0;
+
+                    if (FACE_VALIDATION_DATA && AI_MODELS_LOADED && eventGuests.length > 0) {
+                        // Face recognition matching - perlu load face embedding dari guests table
+                        for (const participant of eventGuests) {
+                            // Get full guest data including face embedding
+                            try {
+                                const guestRes = await getData(`/guests/${participant.guestID}`);
+                                if (guestRes.status === 200 && guestRes.data && guestRes.data.faceEmbedding) {
+                                    const storedEmbedding = JSON.parse(guestRes.data.faceEmbedding);
+                                    if (storedEmbedding && storedEmbedding.length > 0) {
+                                        const distance = faceapi.euclideanDistance(FACE_VALIDATION_DATA, storedEmbedding);
+                                        const similarity = Math.max(0, (1 - distance) * 100);
+
+                                        if (similarity > highestSimilarity && similarity > 60) { // 60% threshold
+                                            highestSimilarity = similarity;
+                                            matchedGuest = participant;
+                                        }
+                                    }
+                                }
+                            } catch (e) {
+                                console.log('Error loading face data for participant:', participant.fullName, e);
+                            }
+                        }
+
+                        if (matchedGuest) {
+                            // Perform check-in
+                            const checkinRes = await postJson('/scanner/manual', {
+                                guestName: matchedGuest.fullName,
+                                eventID: ACTIVE_SCANNER_EVENT_ID
+                            });
+
+                            if (checkinRes.status === 200) {
+                                resultDiv.innerHTML = `
+                                    <div class="alert alert-success">
+                                        <div class="d-flex justify-content-between align-items-start mb-2">
+                                            <strong><i class="fas fa-user-check me-2 text-success"></i>Face Recognition Berhasil!</strong>
+                                            <span class="badge bg-success">${highestSimilarity.toFixed(1)}% Cocok</span>
+                                        </div>
+                                        <div class="small">
+                                            <strong>Peserta:</strong> ${matchedGuest.fullName}<br>
+                                            <strong>Kategori:</strong> ${matchedGuest.category || 'N/A'}<br>
+                                            <strong>Status:</strong> Terdaftar<br>
+                                            <strong>Waktu:</strong> ${new Date().toLocaleString()}
+                                        </div>
+                                    </div>
+                                `;
+
+                                // Clear the form
+                                document.getElementById('faceValidationPhoto').value = '';
+                                document.getElementById('facePreviewContainer').style.display = 'none';
+                                document.getElementById('btnFaceValidate').disabled = true;
+                                FACE_VALIDATION_DATA = null;
+
+                                // Refresh attendance
+                                setTimeout(() => apiGetAttendance(true), 1000);
+                            } else {
+                                resultDiv.innerHTML = `<div class="alert alert-warning">Face matched but check-in failed: ${checkinRes.message}</div>`;
+                            }
+                        } else {
+                            resultDiv.innerHTML = `<div class="alert alert-warning"><i class="fas fa-user-times me-2"></i>Tidak ada wajah yang cocok ditemukan dalam peserta terdaftar (similarity < 60%)</div>`;
+                        }
+                    } else if (eventGuests.length === 0) {
+                        resultDiv.innerHTML = `<div class="alert alert-warning"><i class="fas fa-users-slash me-2"></i>Tidak ada peserta terdaftar untuk event ini</div>`;
+                    } else {
+                        resultDiv.innerHTML = `<div class="alert alert-info"><i class="fas fa-info-circle me-2"></i>Face recognition tidak tersedia - silakan gunakan pencarian manual</div>`;
+                    }
+                } else {
+                    resultDiv.innerHTML = `<div class="alert alert-danger">Gagal memuat data peserta: ${res.message || 'Unknown error'}</div>`;
+                }
+            } catch (error) {
+                console.error('Face validation error:', error);
+                resultDiv.innerHTML = `<div class="alert alert-danger">Error validasi: ${error.message}</div>`;
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // ========== GUESTS ==========
+        // Update Fungsi apiCreateGuest agar membaca Kategori yang dipilih
+        // ========== CREATE GUEST (FIXED AUTO-REGISTER) ==========
+        async function apiCreateGuest() {
+            showLoading(true);
+
+            // 1. Ambil nilai Kategori
+            const selectedCategoryID = document.getElementById('guestCategory').value;
+            if (!selectedCategoryID) {
+                showError('Harap pilih Kategori Peserta terlebih dahulu!');
+                showLoading(false);
+                return;
+            }
+
+            // 2. Validasi Event Aktif (WAJIB dengan konsep independent)
+            if (!ACTIVE_EVENT_ID) {
+                showError('ERROR: Peserta HARUS terdaftar ke event tertentu. Silakan pilih event terlebih dahulu dengan klik tombol "Peserta" pada event yang diinginkan.');
+                showLoading(false);
+                return;
+            }
+
+            // 3. Siapkan Data Guest
+            const formData = new FormData();
+            formData.append('userID', CURRENT_USER.id);
+            formData.append('fullName', document.getElementById('guestName').value);
+            formData.append('email', document.getElementById('guestEmail').value);
+            formData.append('phone', document.getElementById('guestPhone').value);
+            formData.append('affiliation', document.getElementById('guestAff').value);
+            formData.append('faceEmbedding', document.getElementById('faceVectorInput').value);
+            // Kirim categoryID ke database Guest juga (agar tersimpan di tabel guests)
+            formData.append('categoryID', selectedCategoryID);
+
+            const fileInput = document.getElementById('guestPhoto');
+            if (fileInput.files.length > 0) formData.append('photo', fileInput.files[0]);
+
+            const headers = {};
+            if (USER_TOKEN) headers['Authorization'] = 'Bearer ' + USER_TOKEN;
+
+            try {
+                // --- STEP A: SIMPAN GUEST ---
+                const res = await fetch(BASE_URL + '/guests', {
+                    method: 'POST',
+                    headers: headers,
+                    body: formData
+                });
+                const json = await res.json();
+
+                if (json.status === 201) {
+                    // PERBAIKAN PENTING: Menangkap ID dengan lebih teliti
+                    console.log('Response dari API Guest Create:', json); // DEBUG
+                    // Cek di json.id (root) atau json.data.id
+                    const newGuestID = json.id || (json.data && json.data.id);
+
+                    if (!newGuestID) {
+                        showError('Guest tersimpan, tapi gagal mendapatkan ID untuk tiket otomatis. Cek Controller API.');
+                        console.error('Response API:', json);
+                        showLoading(false);
+                        return;
+                    }
+
+                    // --- STEP B: OTOMATIS BUAT TIKET ---
+                    if (ACTIVE_EVENT_ID) {
+                        const ticketBody = {
+                            eventID: ACTIVE_EVENT_ID,
+                            guestID: newGuestID,
+                            categoryID: selectedCategoryID // Menggunakan kategori yang dipilih
+                        };
+
+                        console.log('Creating ticket with data:', ticketBody); // DEBUG
+
+                        // Call API Buat Tiket
+                        const ticketRes = await postJson('/tickets', ticketBody);
+                        console.log('Ticket creation response:', ticketRes); // DEBUG
+
+                        if (ticketRes && (ticketRes.status === 201 || ticketRes.qrcode)) {
+                            showSuccess(`✅ BERHASIL! Peserta "${document.getElementById('guestName').value}" terdaftar ke event "${ACTIVE_EVENT_NAME}" (Independent)`);
+                            // Tunggu sebentar sebelum refresh untuk memastikan data tersimpan
+                            setTimeout(() => apiGetGuests(), 500);
+                        } else {
+                            // Jika gagal buat ticket, hapus guest yang sudah dibuat karena harus independent
+                            await fetch(BASE_URL + '/guests/' + newGuestID, {
+                                method: 'DELETE',
+                                headers: { 'Authorization': 'Bearer ' + USER_TOKEN }
+                            });
+                            showError('GAGAL: Ticket tidak bisa dibuat, guest dibatalkan. Sistem Independent memerlukan guest terikat ke event.');
+                            console.error('Ticket creation failed:', ticketRes);
+                        }
+                    }
+
+                    // Reset Form
+                    apiGetGuests();
+                    resetGuestForm();
+                } else {
+                    showError('Gagal menyimpan peserta: ' + JSON.stringify(json.messages || json.message || 'Unknown error'));
+                }
+            } catch (e) {
+                showError('Error System: ' + e.message);
+                console.error(e);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Helper Reset Form
+        function resetGuestForm() {
+            document.getElementById('imagePreview').style.display = 'none';
+            document.getElementById('aiResult').classList.add('hidden');
+            document.getElementById('guestName').value = '';
+            document.getElementById('guestEmail').value = '';
+            document.getElementById('guestPhone').value = '';
+            document.getElementById('guestCategory').value = '';
+            document.getElementById('guestAff').value = '';
+            document.getElementById('guestPhoto').value = '';
+            document.getElementById('btnSaveGuest').disabled = true;
+        }
+
+        // 1. UPDATE: Tabel Guest dengan Tombol Download
+        async function apiGetGuests() {
+            const tbody = document.getElementById('guestTableBody');
+            const tableTitle = document.querySelector('#guestTab h5'); // Judul "Database Peserta"
+
+            // Loading state
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin me-2"></i>Memuat data...</td></tr>';
+
+            try {
+                let data = [];
+                let isEventView = false;
+
+                // KONDISI 1: ADA EVENT AKTIF (Tampilkan Peserta Event Ini Saja)
+                if (ACTIVE_EVENT_ID) {
+                    isEventView = true;
+                    // Ubah Judul Tabel agar jelas
+                    if (tableTitle) tableTitle.innerHTML = `<i class="fas fa-users me-2"></i>Peserta: <span class="text-primary">${ACTIVE_EVENT_NAME}</span>`;
+
+                    // Ambil data dari TIKET (Karena tiket menghubungkan Event & Guest)
+                    const res = await getData(`/tickets?eventID=${ACTIVE_EVENT_ID}`);
+                    console.log('Response dari API Tickets untuk Event', ACTIVE_EVENT_ID, ':', res); // DEBUG
+
+                    // Mapping data tiket agar strukturnya sama dengan data guest
+                    if (Array.isArray(res) && res.length > 0) {
+                        console.log('Sample ticket data:', res[0]); // DEBUG: Lihat struktur data
+                        data = res.map(t => ({
+                            id: t.guestID,          // ID Peserta
+                            fullName: t.guestName || t.fullName || 'Unknown Guest', // Nama Peserta
+                            affiliation: t.categoryName || t.category || 'Terdaftar', // Tampilkan Kategori Tiket (VIP/Reguler)
+                            photoUrl: t.photoUrl || null    // Foto dari join dengan guests table
+                        }));
+                    } else if (res.data && Array.isArray(res.data) && res.data.length > 0) {
+                        // Handle jika response dibungkus { data: [...] }
+                        console.log('Sample ticket data (wrapped):', res.data[0]); // DEBUG
+                        data = res.data.map(t => ({
+                            id: t.guestID,
+                            fullName: t.guestName || t.fullName || 'Unknown Guest',
+                            affiliation: t.categoryName || t.category || 'Terdaftar',
+                            photoUrl: t.photoUrl || null
+                        }));
+                    } else {
+                        console.warn('Tickets response tidak sesuai format expected:', res);
+                        data = [];
+                    }
+                }
+                // KONDISI 2: TIDAK ADA EVENT AKTIF (Mode Independent - tidak ada view semua guest)
+                else {
+                    if (tableTitle) tableTitle.innerHTML = `<i class="fas fa-info-circle me-2 text-warning"></i>Pilih Event untuk Melihat Peserta`;
+
+                    // Dengan konsep independent, guest harus dilihat per event
+                    // Tidak ada lagi konsep "semua guest" karena guest independent per event
+                    data = [];
+                }
+
+                // Render Tabel
+                tbody.innerHTML = '';
+
+                if (Array.isArray(data) && data.length > 0) {
+                    // Sort Terbaru
+                    data.sort((a, b) => b.id - a.id);
+
+                    data.forEach(g => {
+                        // Handle tampilan foto
+                        let imgHtml = g.photoUrl && g.photoUrl.includes('http')
+                            ? `<img src="${g.photoUrl}" style="width:35px; height:35px; object-fit:cover; border-radius:50%">`
+                            : '<span class="badge bg-secondary">No img</span>';
+
+                        // Tombol Download
+                        const downloadBtn = `
+                            <button class="btn btn-sm btn-info text-white me-1" onclick="actionDownloadSingleQR('${g.id}', '${g.fullName}')" title="Download QR">
+                                <i class="fas fa-qrcode"></i>
+                            </button>
+                        `;
+
+                        tbody.innerHTML += `
+                        <tr>
+                            <td class="align-middle text-center">${g.id}</td>
+                            <td class="align-middle">
+                                <span class="fw-bold text-dark">${g.fullName}</span><br>
+                                <small class="text-muted">${g.affiliation || '-'}</small>
+                            </td>
+                            <td class="align-middle text-center">${imgHtml}</td>
+                            <td class="align-middle text-end">
+                                 ${downloadBtn}
+                                 <button class="btn btn-sm btn-outline-danger" onclick="apiDeleteGuest(${g.id})"><i class="fas fa-trash"></i></button>
+                            </td>
+                        </tr>`;
+                    });
+                } else {
+                    let emptyMessage;
+                    if (isEventView) {
+                        emptyMessage = `Belum ada peserta terdaftar untuk event "${ACTIVE_EVENT_NAME}".`;
+                    } else {
+                        emptyMessage = `
+                            <div class="text-center">
+                                <i class="fas fa-calendar-check fa-2x text-muted mb-3"></i><br>
+                                <strong>Silakan pilih event terlebih dahulu</strong><br>
+                                <small>Dengan konsep independent, setiap peserta terikat pada event tertentu.<br>
+                                Klik tombol "Peserta" pada event yang diinginkan.</small>
+                            </div>
+                        `;
+                    }
+                    tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted py-4">
+                        ${emptyMessage}
+                    </td></tr>`;
+                    console.log('No data found. isEventView:', isEventView, 'ACTIVE_EVENT_ID:', ACTIVE_EVENT_ID);
+                }
+
+            } catch (e) {
+                console.error(e);
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center text-danger py-3">Gagal: ${e.message}</td></tr>`;
+            }
+        }
+
+        async function apiDeleteGuest(id) {
+            if (!confirm("Delete this guest?")) return;
+            showLoading(true);
+            const headers = {};
+            if (USER_TOKEN) headers['Authorization'] = 'Bearer ' + USER_TOKEN;
+            await fetch(BASE_URL + '/guests/' + id, { method: 'DELETE', headers: headers });
+            showLoading(false);
+            apiGetGuests();
+        }
+
+        async function apiGetCategories() {
+            const select = document.getElementById('guestCategory');
+            if (!select) {
+                console.warn('Element guestCategory not found, skipping category load');
+                return;
+            }
+
+            // Bersihkan opsi lama
+            select.innerHTML = '<option value="">Loading...</option>';
+
+            try {
+                // Request ke endpoint /categories
+                const res = await getData('/categories');
+                console.log('Categories response:', res); // DEBUG
+
+                select.innerHTML = '<option value="">-- Pilih Kategori --</option>';
+
+                // Cek apakah response valid dan berupa array
+                const categories = res.data || res;
+
+                if (Array.isArray(categories) && categories.length > 0) {
+                    categories.forEach(cat => {
+                        // Asumsi kolom di database adalah 'id' dan 'name' atau 'category_name'
+                        const catName = cat.name || cat.category_name || cat.kategori || 'Unnamed';
+                        select.innerHTML += `<option value="${cat.id}">${catName}</option>`;
+                    });
+                } else {
+                    console.warn("Format kategori tidak dikenali atau kosong:", res);
+                    // Fallback categories jika API error
+                    select.innerHTML += '<option value="1">VIP</option>';
+                    select.innerHTML += '<option value="2">Regular</option>';
+                }
+            } catch (e) {
+                console.error("Gagal mengambil kategori:", e);
+                // Fallback categories jika network error
+                select.innerHTML = '<option value="">-- Pilih Kategori --</option>';
+                select.innerHTML += '<option value="1">VIP (Default)</option>';
+                select.innerHTML += '<option value="2">Regular (Default)</option>';
+            }
+        }
+
+        // ========== TICKETS ==========
+        async function apiCreateTicket() {
+            showLoading(true);
+            const body = {
+                eventID: document.getElementById('ticketEventID').value,
+                guestID: document.getElementById('ticketGuestID').value,
+                categoryID: document.getElementById('ticketCatID').value
+            };
+            const res = await postJson('/tickets', body);
+            showLoading(false);
+            if (res.qrcode) {
+                document.getElementById('qrTextString').innerText = res.qrcode;
+                document.getElementById('qrArea').classList.remove('hidden');
+                document.getElementById('qrCanvas').innerHTML = "";
+                new QRCode(document.getElementById("qrCanvas"), { text: res.qrcode, width: 200, height: 200 });
+                showSuccess('Ticket generated successfully!');
+            } else {
+                showError('Failed: ' + JSON.stringify(res.messages));
+            }
+        }
+
+        function downloadQR() {
+            const img = document.querySelector("#qrCanvas img");
+            if (img) {
+                const link = document.createElement("a");
+                link.href = img.src;
+                link.download = "QR-" + document.getElementById('qrTextString').innerText + ".png";
+                link.click();
+            }
+        }
+
+        // 4. UPDATE: Download ZIP dengan Nama File & Label Gambar
+        async function downloadAllEventQRs(eventId, eventName) {
+            if (!confirm(`Download semua QR Code untuk event "${eventName}"?`)) return;
+            showLoading(true);
+            try {
+                let tickets = await getData(`/tickets?eventID=${eventId}`);
+                if (!Array.isArray(tickets) || tickets.length === 0) throw new Error("Tidak ada peserta.");
+
+                const zip = new JSZip();
+                const folder = zip.folder(`${eventName}_QRs`);
+
+                let count = 0;
+                for (const t of tickets) {
+                    const qrString = t.qrcode || `EVT${t.eventID}-GST${t.guestID}-TKT${t.id}`;
+                    // Ambil nama tamu, fallback ke ID jika nama kosong
+                    const guestName = t.guestName || t.fullName || `Guest-${t.guestID}`;
+                    const qrCode = qrString;
+
+                    // GENERATE QR DENGAN NAMA DAN KODE
+                    const base64Img = await generateQRWithLabel(qrString, guestName, qrCode);
+
+                    if (base64Img) {
+                        // Format nama file: "Nama_Lengkap_-_Kode_QR.png"
+                        const safeGuestName = guestName.replace(/[^a-zA-Z0-9 ]/g, "").trim().replace(/\s+/g, "_");
+                        const safeQrCode = qrCode.replace(/[^a-zA-Z0-9\-]/g, "");
+                        const filename = `${safeGuestName}_-_${safeQrCode}.png`;
+
+                        // Masukkan ke ZIP dengan nama file yang sama dengan label
+                        folder.file(filename, base64Img.split(',')[1], { base64: true });
+                        count++;
+                    }
+                }
+
+                const content = await zip.generateAsync({ type: "blob" });
+                saveAs(content, `QR_Codes_${eventName}.zip`); // Butuh FileSaver.js
+                showSuccess(`Berhasil mendownload ${count} QR Code dengan label nama!`);
+
+            } catch (e) {
+                showError(e.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // 3. FUNGSI BARU: QR CODE DENGAN LABEL NAMA DAN KODE
+        function generateQRWithLabel(qrText, guestName, qrCode) {
+            return new Promise((resolve) => {
+                const div = document.createElement('div');
+                const qr = new QRCode(div, {
+                    text: qrText,
+                    width: 500, height: 500,
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+
+                setTimeout(() => {
+                    const img = div.querySelector('img');
+                    if (img && img.src) {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        canvas.width = 500;
+                        canvas.height = 620; // +120px untuk 2 baris teks
+
+                        // Background putih
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                        // Gambar QR Code
+                        ctx.drawImage(img, 0, 0);
+
+                        // Setup untuk text
+                        ctx.fillStyle = "#000000";
+                        ctx.textAlign = "center";
+
+                        // Format label: "Nama Lengkap - Kode QR"
+                        const fullLabel = `${guestName} - ${qrCode}`;
+
+                        // Hitung font size dinamis berdasarkan panjang teks
+                        let fontSize = 28;
+                        if (fullLabel.length > 40) fontSize = 20;
+                        else if (fullLabel.length > 30) fontSize = 22;
+                        else if (fullLabel.length > 25) fontSize = 24;
+                        else if (fullLabel.length > 20) fontSize = 26;
+
+                        ctx.font = `bold ${fontSize}px Arial`;
+
+                        // Jika masih terlalu panjang, bagi menjadi 2 baris
+                        if (fullLabel.length > 35) {
+                            // Baris 1: Nama
+                            ctx.fillText(guestName, 250, 540);
+                            // Baris 2: Kode QR
+                            ctx.font = `bold ${Math.max(fontSize - 4, 16)}px Arial`;
+                            ctx.fillText(qrCode, 250, 580);
+                        } else {
+                            // Satu baris
+                            ctx.fillText(fullLabel, 250, 560);
+                        }
+
+                        resolve(canvas.toDataURL("image/png"));
+                    } else {
+                        // Fallback jika library pakai Canvas langsung
+                        const cvs = div.querySelector('canvas');
+                        if (cvs) resolve(cvs.toDataURL("image/png"));
+                        else resolve(null);
+                    }
+                }, 300);
+            });
+        }
+
+        async function actionDownloadSingleQR(guestID, guestName) {
+            showLoading(true);
+            try {
+                // Langkah 1: Ambil data tiket
+                let allTickets = await getData(`/tickets`);
+
+                // Filter tiket milik guest ini
+                let guestTickets = [];
+                if (Array.isArray(allTickets)) {
+                    guestTickets = allTickets.filter(t => t.guestID == guestID);
+                } else if (allTickets.data && Array.isArray(allTickets.data)) {
+                    guestTickets = allTickets.data.filter(t => t.guestID == guestID);
+                }
+
+                // Langkah 2: Logika Pemilihan Tiket
+                let selectedTicket = null;
+
+                if (guestTickets.length > 0) {
+                    // KASUS A: Punya Tiket
+                    // Prioritas 1: Tiket untuk Event yang sedang aktif
+                    if (ACTIVE_EVENT_ID) {
+                        selectedTicket = guestTickets.find(t => t.eventID == ACTIVE_EVENT_ID);
+                    }
+                    // Prioritas 2: Jika tidak ada event aktif, ambil tiket terbaru
+                    if (!selectedTicket) {
+                        guestTickets.sort((a, b) => b.id - a.id); // Sort ID besar ke kecil
+                        selectedTicket = guestTickets[0];
+                    }
+                }
+
+                // KASUS B: Tidak Punya Tiket (Data Lama / Error sebelumnya)
+                if (!selectedTicket) {
+                    // Cek apakah bisa dibuatkan tiket darurat?
+                    if (ACTIVE_EVENT_ID) {
+                        if (confirm(`Peserta "${guestName}" belum memiliki tiket untuk event aktif. Buatkan tiket sekarang?`)) {
+                            // Auto-Create Ticket
+                            const ticketBody = {
+                                eventID: ACTIVE_EVENT_ID,
+                                guestID: guestID,
+                                categoryID: 2 // Default Regular
+                            };
+                            const newTicket = await postJson('/tickets', ticketBody);
+
+                            if (newTicket && (newTicket.status === 201 || newTicket.id)) {
+                                selectedTicket = newTicket.data || newTicket; // Pakai tiket baru
+                                showSuccess("Tiket berhasil dibuatkan! Mengunduh QR...");
+                            } else {
+                                throw new Error("Gagal membuat tiket otomatis.");
+                            }
+                        } else {
+                            showLoading(false); return; // Batal
+                        }
+                    } else {
+                        throw new Error("Peserta ini belum punya tiket & tidak ada Event Aktif untuk mendaftarkannya.");
+                    }
+                }
+
+                // Langkah 3: Generate & Download
+                if (selectedTicket) {
+                    // Pastikan format string QR benar
+                    const qrString = selectedTicket.qrcode || `EVT${selectedTicket.eventID}-GST${guestID}-TKT${selectedTicket.id}`;
+                    const qrCode = qrString;
+
+                    const base64Img = await generateQRWithLabel(qrString, guestName, qrCode);
+
+                    if (base64Img) {
+                        const link = document.createElement("a");
+                        link.href = base64Img;
+
+                        // Format nama file sama dengan label: "Nama_Lengkap_-_Kode_QR.png"
+                        const safeGuestName = guestName.replace(/[^a-zA-Z0-9 ]/g, "").trim().replace(/\s+/g, "_");
+                        const safeQrCode = qrCode.replace(/[^a-zA-Z0-9\-]/g, "");
+                        link.download = `${safeGuestName}_-_${safeQrCode}.png`;
+
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                    } else {
+                        throw new Error("Gagal men-generate gambar QR.");
+                    }
+                }
+
+            } catch (e) {
+                console.error(e);
+                showError("Gagal Download: " + e.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // ========== SCANNER ==========
+        async function apiScanQR() {
+            const qrCode = document.getElementById('scanQRInput').value;
+            if (!qrCode) { showError('Please enter QR code string'); return; }
+
+            // Optional: Validate if QR matches current event context
+            if (ACTIVE_SCANNER_EVENT_ID && qrCode.includes('EVT')) {
+                const eventInQR = qrCode.match(/EVT(\d+)/);
+                if (eventInQR && eventInQR[1] != ACTIVE_SCANNER_EVENT_ID) {
+                    if (!confirm(`QR Code is for Event ${eventInQR[1]} but current scanner is for Event ${ACTIVE_SCANNER_EVENT_ID}. Continue anyway?`)) {
+                        return;
+                    }
+                }
+            }
+
+            showLoading(true);
+            console.log('Scanning QR code:', qrCode);
+            const res = await postJson('/scanner/scan', { qrcode: qrCode });
+            console.log('Scanner API response:', res);
+            showLoading(false);
+            const resultDiv = document.getElementById('scanResult');
+
+            if (res.status === 200) {
+                const data = res.data;
+                const attendanceTime = data.attendanceLog ? new Date(data.attendanceLog.scannedAt).toLocaleString() : 'Just now';
+
+                resultDiv.innerHTML = `
+                    <div class="test-result success">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <strong><i class="fas fa-check-circle me-2 text-success"></i>Check-in Successful!</strong>
+                            <span class="badge bg-success">Valid</span>
+                        </div>
+                        <div class="row g-2 small">
+                            <div class="col-6"><strong>Guest:</strong> ${data.guest?.fullName || 'N/A'}</div>
+                            <div class="col-6"><strong>Event:</strong> ${data.event?.name || 'N/A'}</div>
+                            <div class="col-6"><strong>Category:</strong> ${data.category?.categoryName || 'N/A'}</div>
+                            <div class="col-6"><strong>Time:</strong> ${attendanceTime}</div>
+                        </div>
+                        ${data.attendanceLog?.isFirstScan === false ? '<div class="alert alert-warning alert-sm mt-2 py-1"><i class="fas fa-info-circle me-1"></i>Already checked in previously</div>' : ''}
+                    </div>
+                `;
+
+                // Clear input after successful scan
+                document.getElementById('scanQRInput').value = '';
+
+                // Update Firebase with new check-in
+                if (ACTIVE_SCANNER_EVENT_ID && FIREBASE_ENABLED) {
+                    addFirebaseCheckin(ACTIVE_SCANNER_EVENT_ID, {
+                        guestName: data.guest?.fullName || 'Unknown',
+                        category: data.category?.categoryName || 'N/A'
+                    });
+                }
+
+                // Refresh attendance stats if available
+                if (ACTIVE_SCANNER_EVENT_ID) {
+                    setTimeout(() => apiGetAttendance(true), 1000);
+                }
+            } else {
+                resultDiv.innerHTML = `
+                    <div class="test-result error">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <strong><i class="fas fa-times-circle me-2 text-danger"></i>Scan Failed</strong>
+                            <span class="badge bg-danger">Invalid</span>
+                        </div>
+                        <div class="text-sm">${res.message || JSON.stringify(res.messages)}</div>
+                    </div>
+                `;
+            }
+        }
+
+        // Function apiManualCheckin telah diganti dengan checkInSelectedGuest
+
+        let attendanceInterval;
+
+        async function apiGetAttendance(autoRefresh = false) {
+            console.log('apiGetAttendance called with ACTIVE_SCANNER_EVENT_ID:', ACTIVE_SCANNER_EVENT_ID);
+            if (!ACTIVE_SCANNER_EVENT_ID) { 
+                console.error('No active scanner event selected');
+                showError('No active event selected for attendance tracking. Please select an event first.');
+                return; 
+            }
+
+            if (!autoRefresh) showLoading(true);
+            console.log('Fetching attendance for event:', ACTIVE_SCANNER_EVENT_ID);
+            const res = await getData(`/events/${ACTIVE_SCANNER_EVENT_ID}/attendance`);
+            console.log('Attendance API response:', res);
+            if (!autoRefresh) showLoading(false);
+
+            const attendanceDiv = document.getElementById('attendanceLog');
+
+            if (res.status === 200 && res.data) {
+                const data = res.data;
+                const totalRegistered = data.totalRegistered || 0;
+                const totalAttended = data.totalAttended || 0;
+                const attendanceRate = totalRegistered > 0 ? ((totalAttended / totalRegistered) * 100).toFixed(1) : 0;
+                const lastUpdate = new Date().toLocaleTimeString();
+                
+                console.log('Attendance calculation:', {
+                    totalRegistered,
+                    totalAttended,
+                    attendanceRate,
+                    rawData: data
+                });
+
+                attendanceDiv.innerHTML = `
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <div class="card border-primary">
+                                <div class="card-body text-center py-3">
+                                    <i class="fas fa-users text-primary fs-4 mb-2"></i>
+                                    <div class="h4 mb-1">${totalRegistered}</div>
+                                    <small class="text-muted">Registered</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card border-success">
+                                <div class="card-body text-center py-3">
+                                    <i class="fas fa-user-check text-success fs-4 mb-2"></i>
+                                    <div class="h4 mb-1">${totalAttended}</div>
+                                    <small class="text-muted">Attended</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card border-warning">
+                                <div class="card-body text-center py-3">
+                                    <i class="fas fa-percentage text-warning fs-4 mb-2"></i>
+                                    <div class="h4 mb-1">${attendanceRate}%</div>
+                                    <small class="text-muted">Rate</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card border-info">
+                                <div class="card-body text-center py-3">
+                                    <i class="fas fa-clock text-info fs-4 mb-2"></i>
+                                    <div class="h6 mb-1">${lastUpdate}</div>
+                                    <small class="text-muted">Last Update</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    ${data.recentAttendees && data.recentAttendees.length > 0 ? `
+                        <h6><i class="fas fa-history me-2"></i>Recent Check-ins</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Guest</th>
+                                        <th>Category</th>
+                                        <th>Time</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${data.recentAttendees.slice(0, 5).map(log => `
+                                        <tr>
+                                            <td>${log.fullName}</td>
+                                            <td><span class="badge bg-light text-dark">${log.category || 'N/A'}</span></td>
+                                            <td class="small">${log.scannedTime}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    ` : '<div class="text-muted text-center py-3">No attendance records yet</div>'}
+                `;
+
+                // Update Firebase with current attendance
+                if (ACTIVE_SCANNER_EVENT_ID && FIREBASE_ENABLED) {
+                    updateFirebaseAttendance(ACTIVE_SCANNER_EVENT_ID, {
+                        totalRegistered: totalRegistered,
+                        totalAttended: totalAttended,
+                        attendanceRate: attendanceRate
+                    });
+                }
+
+                // Start auto-refresh if not already running and we have successful data
+                if (!attendanceInterval && !autoRefresh && !FIREBASE_ENABLED) {
+                    // Only use polling if Firebase is not available
+                    startAttendanceAutoRefresh();
+                }
+            } else {
+                attendanceDiv.innerHTML = `<div class="alert alert-warning"><i class="fas fa-exclamation-triangle me-2"></i>Failed to load attendance data: ${res.message || 'Unknown error'}</div>`;
+            }
+        }
+
+        function startAttendanceAutoRefresh() {
+            // Clear any existing interval
+            if (attendanceInterval) {
+                clearInterval(attendanceInterval);
+            }
+
+            // Auto-refresh every 30 seconds
+            attendanceInterval = setInterval(() => {
+                if (ACTIVE_SCANNER_EVENT_ID) {
+                    apiGetAttendance(true);
+                } else {
+                    clearInterval(attendanceInterval);
+                    attendanceInterval = null;
+                }
+            }, 30000);
+        }
+
+        function stopAttendanceAutoRefresh() {
+            if (attendanceInterval) {
+                clearInterval(attendanceInterval);
+                attendanceInterval = null;
+            }
+        }
+
+        function toggleAutoRefresh() {
+            const btn = document.getElementById('btnAutoRefresh');
+            const textSpan = document.getElementById('autoRefreshText');
+
+            if (attendanceInterval) {
+                // Stop auto-refresh
+                stopAttendanceAutoRefresh();
+                btn.className = 'btn btn-outline-success btn-sm';
+                btn.innerHTML = '<i class="fas fa-play me-1"></i><span id="autoRefreshText">Auto</span>';
+            } else {
+                // Start auto-refresh
+                startAttendanceAutoRefresh();
+                btn.className = 'btn btn-success btn-sm';
+                btn.innerHTML = '<i class="fas fa-stop me-1"></i><span id="autoRefreshText">Stop</span>';
+            }
+        }
+
+        // ========== REPORTS ==========
+        let selectedReportEvent = null;
+
+        async function loadEventReports() {
+            showLoading(true);
+            try {
+                const res = await getData('/reports');
+                showLoading(false);
+                
+                const container = document.getElementById('eventReportsList');
+                
+                if (res && res.length > 0) {
+                    container.innerHTML = res.map(event => {
+                        const attendanceRate = event.percentage || 0;
+                        const attendedCount = event.total_present || 0;
+                        const totalCount = event.total_guests || 0;
+                        
+                        return `
+                        <div class="col-12 mb-3">
+                            <div class="card border-0 shadow-sm hover-bg-light cursor-pointer" onclick="viewEventReport('${event.id}')">
+                                <div class="card-body">
+                                    <div class="d-flex align-items-center">
+                                        <div class="me-3">
+                                            <div class="rounded-circle bg-primary d-flex align-items-center justify-content-center" style="width: 60px; height: 60px;">
+                                                <span class="text-white fw-bold">${attendanceRate}%</span>
+                                            </div>
+                                        </div>
+                                        <div class="flex-grow-1">
+                                            <h5 class="card-title mb-1">${event.name}</h5>
+                                            <p class="text-muted small mb-2">
+                                                <i class="fas fa-calendar me-1"></i>${event.date} • 
+                                                <i class="fas fa-clock me-1"></i>${event.time}
+                                            </p>
+                                            <div class="text-primary small fw-bold">
+                                                ${attendedCount}/${totalCount} Hadir
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <i class="fas fa-chevron-right text-muted"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+                    }).join('');
+                } else {
+                    container.innerHTML = `
+                        <div class="col-12 text-center py-5">
+                            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                            <p class="text-muted">Belum ada laporan acara tersedia</p>
+                        </div>`;
+                }
+            } catch (error) {
+                showLoading(false);
+                showError('Gagal memuat laporan: ' + error.message);
+            }
+        }
+
+        async function viewEventReport(eventId) {
+            selectedReportEvent = eventId;
+            showLoading(true);
+            
+            try {
+                // Load event details
+                const eventRes = await getData(`/reports/${eventId}`);
+                
+                if (eventRes) {
+                    const event = eventRes;
+                    
+                    // Update event info
+                    document.getElementById('eventDetailInfo').innerHTML = `
+                        <div class="mb-4">
+                            <h4 class="text-primary mb-3">${event.event.name}</h4>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <i class="fas fa-calendar text-muted me-2"></i>
+                                        <span>${event.event.date}</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <i class="fas fa-clock text-muted me-2"></i>
+                                        <span>${event.event.time}</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <i class="fas fa-map-marker-alt text-muted me-2"></i>
+                                        <span>${event.event.location || 'Lokasi tidak diset'}</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <i class="fas fa-align-left text-muted me-2"></i>
+                                        <span>${event.event.description || 'Tidak ada deskripsi'}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+                    
+                    // Update stats
+                    document.getElementById('totalHadir').textContent = event.statistics.present;
+                    document.getElementById('tidakHadir').textContent = event.statistics.absent;
+                    
+                    // Load attendance logs
+                    await loadAttendanceLogsForReport(eventId);
+                    
+                    // Show detail view
+                    document.getElementById('reportListView').style.display = 'none';
+                    document.getElementById('reportDetailView').style.display = 'block';
+                }
+                
+                showLoading(false);
+            } catch (error) {
+                showLoading(false);
+                showError('Gagal memuat detail laporan: ' + error.message);
+            }
+        }
+
+        async function loadAttendanceLogsForReport(eventId) {
+            try {
+                const logsRes = await getData(`/reports/${eventId}/logs`);
+                
+                const container = document.getElementById('attendanceLogsList');
+                
+                if (logsRes && logsRes.length > 0) {
+                    container.innerHTML = `
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>NAMA</th>
+                                        <th>KATEGORI</th>
+                                        <th>WAKTU SCAN</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${logsRes.map(log => `
+                                        <tr>
+                                            <td>
+                                                <div class="fw-bold">${log.fullName}</div>
+                                                <small class="text-muted">${log.category || 'Regular'}</small>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-light text-dark">${log.category || 'Regular'}</span>
+                                            </td>
+                                            <td class="text-muted">${log.scannedTime}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>`;
+                } else {
+                    container.innerHTML = `
+                        <div class="text-center py-4 text-muted">
+                            <i class="fas fa-clipboard-list fa-2x mb-2"></i>
+                            <p>Belum ada log kehadiran</p>
+                        </div>`;
+                }
+            } catch (error) {
+                document.getElementById('attendanceLogsList').innerHTML = `
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Gagal memuat log kehadiran: ${error.message}
+                    </div>`;
+            }
+        }
+
+        function backToReportsList() {
+            document.getElementById('reportDetailView').style.display = 'none';
+            document.getElementById('reportListView').style.display = 'block';
+            selectedReportEvent = null;
+        }
+
+        // ========== PROFILE ==========
+        let profileLoaded = false;
+
+        async function loadUserProfile() {
+            if (profileLoaded) return;
+            
+            try {
+                const res = await getData('/user/profile');
+                const display = document.getElementById('profileDisplay');
+                
+                if (res && res.id) {
+                    // Update profile display
+                    display.innerHTML = `
+                        <div class="profile-info">
+                            <div class="mb-3 p-3 bg-light rounded">
+                                <div class="row">
+                                    <div class="col-4 text-muted small fw-bold">ID:</div>
+                                    <div class="col-8">${res.id}</div>
+                                </div>
+                            </div>
+                            <div class="mb-3 p-3 bg-light rounded">
+                                <div class="row">
+                                    <div class="col-4 text-muted small fw-bold">Full Name:</div>
+                                    <div class="col-8 fw-bold">${res.fullName}</div>
+                                </div>
+                            </div>
+                            <div class="mb-3 p-3 bg-light rounded">
+                                <div class="row">
+                                    <div class="col-4 text-muted small fw-bold">Email:</div>
+                                    <div class="col-8">${res.email}</div>
+                                </div>
+                            </div>
+                            <div class="text-center mt-3">
+                                <small class="text-success">
+                                    <i class="fas fa-check-circle me-1"></i>Profile loaded successfully
+                                </small>
+                            </div>
+                        </div>`;
+                    
+                    // Auto-fill form fields
+                    document.getElementById('profileName').value = res.fullName || '';
+                    document.getElementById('profileEmail').value = res.email || '';
+                    
+                    profileLoaded = true;
+                } else {
+                    display.innerHTML = `
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Failed to load profile data
+                        </div>`;
+                }
+            } catch (error) {
+                document.getElementById('profileDisplay').innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="fas fa-times-circle me-2"></i>
+                        Error loading profile: ${error.message}
+                    </div>`;
+            }
+        }
+
+        async function refreshProfile() {
+            profileLoaded = false;
+            document.getElementById('profileDisplay').innerHTML = `
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 text-muted">Refreshing profile...</p>
+                </div>`;
+            await loadUserProfile();
+        }
+
+        async function apiUpdateProfile() {
+            const fullName = document.getElementById('profileName').value.trim();
+            const email = document.getElementById('profileEmail').value.trim();
+            
+            if (!fullName || !email) {
+                showError('Please fill in all fields');
+                return;
+            }
+            
+            try {
+                showLoading(true);
+                const body = { fullName, email };
+                const res = await postJson('/user/profile', body);
+                showLoading(false);
+                
+                const resultDiv = document.getElementById('profileUpdateResult');
+                if (res.status === 200) {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-success alert-dismissible fade show">
+                            <i class="fas fa-check-circle me-2"></i>
+                            Profile updated successfully!
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>`;
+                    
+                    // Refresh profile display
+                    profileLoaded = false;
+                    await loadUserProfile();
+                    
+                    // Auto-hide after 3 seconds
+                    setTimeout(() => {
+                        resultDiv.innerHTML = '';
+                    }, 3000);
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-danger alert-dismissible fade show">
+                            <i class="fas fa-times-circle me-2"></i>
+                            Update failed: ${res.message || 'Unknown error'}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>`;
+                }
+            } catch (error) {
+                showLoading(false);
+                showError('Update failed: ' + error.message);
+            }
+        }
+
+        async function apiChangePassword() {
+            const oldPass = document.getElementById('oldPassword').value;
+            const newPass = document.getElementById('newPassword').value;
+            const confirmPass = document.getElementById('confirmPassword').value;
+            
+            if (!oldPass || !newPass || !confirmPass) {
+                showError('Please fill in all password fields');
+                return;
+            }
+            
+            if (newPass !== confirmPass) {
+                showError('New passwords do not match!');
+                return;
+            }
+            
+            if (newPass.length < 6) {
+                showError('New password must be at least 6 characters');
+                return;
+            }
+            
+            try {
+                showLoading(true);
+                const body = { oldPassword: oldPass, newPassword: newPass };
+                const res = await postJson('/user/password', body);
+                showLoading(false);
+                
+                const resultDiv = document.getElementById('passwordResult');
+                if (res.status === 200) {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-success alert-dismissible fade show">
+                            <i class="fas fa-check-circle me-2"></i>
+                            Password changed successfully!
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>`;
+                    
+                    // Clear form
+                    document.getElementById('oldPassword').value = '';
+                    document.getElementById('newPassword').value = '';
+                    document.getElementById('confirmPassword').value = '';
+                    
+                    // Auto-hide after 3 seconds
+                    setTimeout(() => {
+                        resultDiv.innerHTML = '';
+                    }, 3000);
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-danger alert-dismissible fade show">
+                            <i class="fas fa-times-circle me-2"></i>
+                            Failed: ${res.message || 'Unknown error'}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>`;
+                }
+            } catch (error) {
+                showLoading(false);
+                showError('Password change failed: ' + error.message);
+            }
+        }
+
+        async function apiUpdateSettings() {
+            try {
+                showLoading(true);
+                const body = { notifications: document.getElementById('notificationSwitch').checked };
+                const res = await postJson('/user/settings', body);
+                showLoading(false);
+                
+                const resultDiv = document.getElementById('settingsResult');
+                if (res.status === 200) {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-success alert-dismissible fade show">
+                            <i class="fas fa-check-circle me-2"></i>
+                            Settings saved successfully!
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>`;
+                    
+                    // Auto-hide after 3 seconds
+                    setTimeout(() => {
+                        resultDiv.innerHTML = '';
+                    }, 3000);
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-danger alert-dismissible fade show">
+                            <i class="fas fa-times-circle me-2"></i>
+                            Failed: ${res.message || 'Unknown error'}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>`;
+                }
+            } catch (error) {
+                showLoading(false);
+                showError('Settings update failed: ' + error.message);
+            }
+        }
+
+        // ========== CORE FUNCTIONS ==========
+        async function postJson(endpoint, data) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (USER_TOKEN) {
+                headers['Authorization'] = 'Bearer ' + USER_TOKEN;
+            }
+
+            console.log('POST Request:', {
+                url: BASE_URL + endpoint,
+                headers: headers,
+                data: data
+            });
+
+            try {
+                const res = await fetch(BASE_URL + endpoint, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(data)
+                });
+
+                // Check if response is HTML (error page)
+                const contentType = res.headers.get('content-type');
+                if (!contentType || !contentType.includes('application/json')) {
+                    const textResponse = await res.text();
+                    console.error('Non-JSON Response:', textResponse);
+                    return { status: 500, message: 'Server returned non-JSON response' };
+                }
+
+                const jsonResponse = await res.json();
+                console.log('POST Response:', {
+                    status: res.status,
+                    ok: res.ok,
+                    response: jsonResponse
+                });
+
+                // Handle token expired
+                if (res.status === 401) {
+                    showError('Session expired. Please login again.');
+                    setTimeout(() => location.reload(), 2000);
+                }
+
+                return jsonResponse;
+            } catch (e) {
+                console.error('POST Error:', {
+                    endpoint: endpoint,
+                    error: e.message,
+                    data: data
+                });
+                return { status: 500, message: e.message };
+            }
+        }
+
+        async function getData(endpoint) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (USER_TOKEN) {
+                headers['Authorization'] = 'Bearer ' + USER_TOKEN;
+            }
+
+            console.log('GET Request:', {
+                url: BASE_URL + endpoint,
+                headers: headers
+            });
+
+            try {
+                const res = await fetch(BASE_URL + endpoint, {
+                    method: 'GET',
+                    headers: headers
+                });
+
+                // Check if response is HTML (error page)
+                const contentType = res.headers.get('content-type');
+                if (!contentType || !contentType.includes('application/json')) {
+                    const textResponse = await res.text();
+                    console.error('Non-JSON Response:', textResponse);
+                    return { status: 500, message: 'Server returned non-JSON response' };
+                }
+
+                const jsonResponse = await res.json();
+                console.log('GET Response:', {
+                    status: res.status,
+                    ok: res.ok,
+                    response: jsonResponse
+                });
+
+                // Handle token expired
+                if (res.status === 401) {
+                    showError('Session expired. Please login again.');
+                    setTimeout(() => location.reload(), 2000);
+                }
+
+                return jsonResponse;
+            } catch (e) {
+                console.error('GET Error:', {
+                    endpoint: endpoint,
+                    error: e.message
+                });
+                return { status: 500, message: e.message };
+            }
+        }
+
+        function showLoading(show) {
+            try {
+                document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+            } catch (e) {
+                console.error('Error toggling loading overlay:', e);
+            }
+        }
+        function showSuccess(msg) {
+            console.log('SUCCESS:', msg);
+            alert('✅ ' + msg);
+        }
+        function showError(msg) {
+            console.error('ERROR:', msg);
+            alert('❌ ' + msg);
+        }
+
+        // ========== FIREBASE UI UPDATES ==========
+        function updateAttendanceUI(firebaseData) {
+            const attendanceDiv = document.getElementById('attendanceLog');
+            if (!attendanceDiv) return;
+
+            const totalRegistered = firebaseData.total_registered || 0;
+            const totalAttended = firebaseData.total_attended || 0;
+            const attendanceRate = firebaseData.attendance_rate || 0;
+
+            // Update the stats cards only
+            const statsHTML = `
+                <div class="row g-3 mb-3">
+                    <div class="col-md-3">
+                        <div class="card border-primary">
+                            <div class="card-body text-center py-3">
+                                <i class="fas fa-users text-primary fs-4 mb-2"></i>
+                                <div class="h4 mb-1">${totalRegistered}</div>
+                                <small class="text-muted">Registered</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card border-success">
+                            <div class="card-body text-center py-3">
+                                <i class="fas fa-user-check text-success fs-4 mb-2"></i>
+                                <div class="h4 mb-1">${totalAttended}</div>
+                                <small class="text-muted">Attended</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card border-warning">
+                            <div class="card-body text-center py-3">
+                                <i class="fas fa-percentage text-warning fs-4 mb-2"></i>
+                                <div class="h4 mb-1">${attendanceRate}%</div>
+                                <small class="text-muted">Rate</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card border-info">
+                            <div class="card-body text-center py-3">
+                                <i class="fas fa-bolt text-info fs-4 mb-2"></i>
+                                <div class="h6 mb-1">Real-time</div>
+                                <small class="text-muted">Firebase</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-muted text-center py-3">
+                    <i class="fas fa-bolt text-success me-1"></i>
+                    Real-time updates powered by Firebase
+                </div>
+            `;
+
+            attendanceDiv.innerHTML = statsHTML;
+        }
+
+        function showCheckinNotification(checkinData) {
+            // Create toast notification
+            const toast = document.createElement('div');
+            toast.className = 'toast show position-fixed top-0 end-0 m-3';
+            toast.style.zIndex = '9999';
+            toast.innerHTML = `
+                <div class="toast-header bg-success text-white">
+                    <i class="fas fa-user-check me-2"></i>
+                    <strong class="me-auto">New Check-in</strong>
+                    <small>just now</small>
+                </div>
+                <div class="toast-body">
+                    <strong>${checkinData.guest_name}</strong><br>
+                    <small class="text-muted">${checkinData.category}</small>
+                </div>
+            `;
+
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 5000);
+        }
+    </script>
+
+</body>
+
+</html>
